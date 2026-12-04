@@ -1,0 +1,105 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'package:web_socket_channel/web_socket_channel.dart';
+
+class ApiException implements Exception {
+  final int statusCode;
+  final String code;
+  final String message;
+
+  const ApiException({
+    required this.statusCode,
+    required this.code,
+    required this.message,
+  });
+
+  @override
+  String toString() => message;
+}
+
+class VeriVoiceApiClient {
+  final String baseUrl;
+  final http.Client _http;
+  String? token;
+
+  VeriVoiceApiClient({
+    this.baseUrl = const String.fromEnvironment(
+      'VERIVOICE_API_URL',
+      defaultValue: 'http://localhost:8080',
+    ),
+    http.Client? httpClient,
+  }) : _http = httpClient ?? http.Client();
+
+  String get wsBaseUrl {
+    if (baseUrl.startsWith('https://')) {
+      return baseUrl.replaceFirst('https://', 'wss://');
+    }
+    return baseUrl.replaceFirst('http://', 'ws://');
+  }
+
+  Map<String, String> _headers() {
+    final map = <String, String>{'Content-Type': 'application/json'};
+    if (token != null && token!.isNotEmpty) {
+      map['Authorization'] = 'Bearer $token';
+    }
+    return map;
+  }
+
+  Future<Map<String, dynamic>> get(String path) async {
+    final res = await _http.get(Uri.parse('$baseUrl$path'), headers: _headers());
+    return _handle(res);
+  }
+
+  Future<Map<String, dynamic>> post(
+    String path, [
+    Map<String, dynamic>? body,
+  ]) async {
+    final res = await _http.post(
+      Uri.parse('$baseUrl$path'),
+      headers: _headers(),
+      body: jsonEncode(body ?? {}),
+    );
+    return _handle(res);
+  }
+
+  Future<Map<String, dynamic>> put(
+    String path,
+    Map<String, dynamic> body,
+  ) async {
+    final res = await _http.put(
+      Uri.parse('$baseUrl$path'),
+      headers: _headers(),
+      body: jsonEncode(body),
+    );
+    return _handle(res);
+  }
+
+  Future<Map<String, dynamic>> delete(String path) async {
+    final res = await _http.delete(
+      Uri.parse('$baseUrl$path'),
+      headers: _headers(),
+    );
+    return _handle(res);
+  }
+
+  WebSocketChannel connectVoiceSocket() {
+    final uri = Uri.parse('$wsBaseUrl/ws/voice?token=${token ?? ''}&platform=flutter');
+    return WebSocketChannel.connect(uri);
+  }
+
+  Map<String, dynamic> _handle(http.Response res) {
+    final decoded = res.body.isNotEmpty
+        ? jsonDecode(res.body) as Map<String, dynamic>
+        : <String, dynamic>{};
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      return decoded;
+    }
+    throw ApiException(
+      statusCode: res.statusCode,
+      code: (decoded['error'] as String?) ?? 'HTTP_${res.statusCode}',
+      message: (decoded['message'] as String?) ??
+          (decoded['error'] as String?) ??
+          'Request failed (${res.statusCode})',
+    );
+  }
+}

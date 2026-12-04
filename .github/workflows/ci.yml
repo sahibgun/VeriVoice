@@ -1,0 +1,51 @@
+name: VeriVoice CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  backend-test:
+    name: Backend Lint, Build & Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        run: cd backend && npm ci
+
+      - name: TypeScript Build
+        run: cd backend && npm run build
+
+      - name: Run Test Suite
+        run: cd backend && npm test
+        env:
+          PORT: 8080
+          NODE_ENV: test
+
+  frontend-test:
+    name: Frontend Analyze & Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.27.x'
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies
+        run: cd frontend && flutter pub get
+
+      - name: Flutter Analyze
+        run: cd frontend && flutter analyze
+
+      - name: Flutter Tests
+        run: cd frontend && flutter test

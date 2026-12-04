@@ -1,0 +1,561 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta content="width=device-width, initial-scale=1.0" name="viewport"><meta content="web_dashboard" name="shell-type"><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&amp;display=swap" rel="stylesheet"><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{colors:{"secondary":"#565e74","secondary-fixed-dim":"#bec6e0","primary-container":"#3730a3","inverse-on-surface":"#eaf1ff","surface-container-high":"#dce9ff","on-secondary-fixed-variant":"#3f465c","on-tertiary-fixed-variant":"#004395","outline-variant":"#c8c4d5","on-surface":"#0b1c30","background":"#f8f9ff","surface-container-lowest":"#ffffff","tertiary":"#002b63","on-secondary-fixed":"#131b2e","tertiary-fixed":"#d8e2ff","surface-bright":"#f8f9ff","primary-fixed-dim":"#c3c0ff","tertiary-fixed-dim":"#adc6ff","on-secondary":"#ffffff","on-primary-fixed":"#0f0069","surface":"#f8f9ff","surface-container":"#e5eeff","on-error":"#ffffff","on-primary-fixed-variant":"#3b35a7","outline":"#777584","on-error-container":"#93000a","surface-tint":"#544fc0","inverse-primary":"#c3c0ff","on-surface-variant":"#464553","on-tertiary":"#ffffff","on-tertiary-fixed":"#001a42","tertiary-container":"#00408e","inverse-surface":"#213145","error":"#ba1a1a","error-container":"#ffdad6","surface-variant":"#d3e4fe","secondary-container":"#dae2fd","surface-dim":"#cbdbf5","on-background":"#0b1c30","surface-container-low":"#eff4ff","primary":"#1f108e","secondary-fixed":"#dae2fd","primary-fixed":"#e2dfff","on-tertiary-container":"#89afff","on-primary-container":"#a9a7ff","on-secondary-container":"#5c647a","surface-container-highest":"#d3e4fe","on-primary":"#ffffff"},borderRadius:{"DEFAULT":"0.125rem","lg":"0.25rem","xl":"0.5rem","full":"0.75rem"},spacing:{"space-xl":"2rem","space-2xs":"0.125rem","space-base":"1rem","space-xs":"0.25rem","margin":"1rem","margin-desktop":"2rem","space-2xl":"3rem","space-lg":"1.5rem","gutter":"1rem","space-sm":"0.5rem","gutter-desktop":"1.5rem","space-md":"0.75rem"},fontFamily:{"label-sm":["Inter"],"headline-lg":["Inter"],"body-md":["Inter"],"code-inline":["JetBrains Mono"],"body-sm":["Inter"],"label-md":["Inter"],"display":["Inter"],"body-lg":["Inter"],"headline-md":["Inter"],"headline-sm":["Inter"]},fontSize:{"label-sm":["11px",{"lineHeight":"14px","letterSpacing":"0.025em","fontWeight":"600"}],"headline-lg":["24px",{"lineHeight":"32px","letterSpacing":"-0.02em","fontWeight":"600"}],"body-md":["14px",{"lineHeight":"20px","letterSpacing":"0em","fontWeight":"400"}],"code-inline":["12px",{"lineHeight":"16px","letterSpacing":"-0.01em","fontWeight":"500"}],"body-sm":["13px",{"lineHeight":"18px","letterSpacing":"0.005em","fontWeight":"400"}],"label-md":["12px",{"lineHeight":"16px","letterSpacing":"0.01em","fontWeight":"500"}],"display":["32px",{"lineHeight":"40px","letterSpacing":"-0.025em","fontWeight":"600"}],"body-lg":["16px",{"lineHeight":"24px","letterSpacing":"-0.005em","fontWeight":"400"}],"headline-md":["20px",{"lineHeight":"28px","letterSpacing":"-0.015em","fontWeight":"600"}],"headline-sm":["16px",{"lineHeight":"24px","letterSpacing":"-0.01em","fontWeight":"600"}]}}}};</script></head><body class="bg-surface font-body-md text-on-surface antialiased"><aside class="fixed left-0 top-0 h-[1024px] w-[220px] bg-surface-container-lowest border-r border-outline-variant/30 z-50 flex flex-col justify-between select-none" data-stitch-vh="h-[1024px]===h-screen"><div class="flex flex-col"><div class="h-14 px-space-md border-b border-outline-variant/20 flex items-center gap-space-sm"><img alt="VeriVoice Logo" class="h-7 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/ALJJyrA5c-6t8eIqauMwd7U6KGtBCrKqULMdm99Csem2HZRXWQkBmCASEhEtfk1LHXhX87gVJdM93Vy9_Wu6ouckmomNMcREqrvDAHVr6ctY38QiZUCfUG2N8lzLKees1FntgbjZMtqhNTaRZlFE92sjvyCRiWS2co1EGRnM11j9zMJO1hMXbD1hCrfeAAsBoxWL21qcq5W9ZzCVcAhw4DWdpYZNnwjIETVI8GckPMWD48g9"><div class="flex flex-col min-w-0"><span class="font-headline-sm text-headline-sm text-on-surface leading-tight truncate">VeriVoice</span><span class="font-label-sm text-[10px] text-on-surface-variant leading-none truncate">Decision Intelligence</span></div></div><div class="p-space-sm"><span class="px-space-xs font-label-sm text-label-sm text-outline uppercase tracking-wider block mb-space-xs">Workspace</span><nav class="flex flex-col gap-1" data-active-classes="bg-primary-container text-on-primary font-label-md rounded-lg shadow-sm"><a class="flex items-center gap-space-sm px-space-sm py-2 rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all group" data-path="voice-hub" href="#"><span class="material-symbols-outlined text-[18px]">graphic_eq</span><span class="truncate">Voice Hub</span></a><a aria-current="page" class="flex items-center gap-space-sm px-space-sm py-2 transition-all group bg-primary-container text-on-primary font-label-md rounded-lg shadow-sm" data-path="tasks-and-audits" href="#"><span class="material-symbols-outlined text-[18px]">fact_check</span><span class="truncate">Tasks &amp; Audits</span></a><a class="flex items-center gap-space-sm px-space-sm py-2 rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all group" data-path="project-memory" href="#"><span class="material-symbols-outlined text-[18px]">psychology</span><span class="truncate">Project Memory</span></a><a class="flex items-center justify-between px-space-sm py-2 rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all group" data-path="action-items" href="#"><div class="flex items-center gap-space-sm min-w-0"><span class="material-symbols-outlined text-[18px]">task_alt</span><span class="truncate">Action Items</span></div><span class="px-1.5 py-0.5 rounded-full font-label-sm text-[10px] bg-primary-container text-on-primary">4</span></a><a class="flex items-center gap-space-sm px-space-sm py-2 rounded-lg font-body-sm text-body-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-all group" data-path="settings" href="#"><span class="material-symbols-outlined text-[18px]">settings</span><span class="truncate">Settings</span></a></nav></div></div><div class="p-space-sm border-t border-outline-variant/20 bg-surface-container-low/40"><div class="flex items-center justify-between px-space-xs mb-space-xs"><span class="font-label-sm text-[10px] text-outline uppercase tracking-wider">Connected Silos</span><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span></div><div class="space-y-1.5"><div class="flex items-center justify-between px-space-xs py-1 rounded bg-surface-container-lowest border border-outline-variant/30 text-[11px]"><span class="font-label-md text-label-md text-on-surface">Jira Cloud</span><span class="font-code-inline text-[10px] text-emerald-700 bg-emerald-50 px-1 rounded">Connected</span></div><div class="flex items-center justify-between px-space-xs py-1 rounded bg-surface-container-lowest border border-outline-variant/30 text-[11px]"><span class="font-label-md text-label-md text-on-surface">GitHub Org</span><span class="font-code-inline text-[10px] text-emerald-700 bg-emerald-50 px-1 rounded">Synced</span></div><div class="flex items-center justify-between px-space-xs py-1 rounded bg-surface-container-lowest border border-outline-variant/30 text-[11px]"><span class="font-label-md text-label-md text-on-surface">Email Stream</span><span class="font-code-inline text-[10px] text-secondary bg-surface-container px-1 rounded">RBAC</span></div></div></div></aside><div class="pl-[220px]"><header class="fixed top-0 left-[220px] right-0 h-14 bg-surface-container-lowest/90 backdrop-blur-md border-b border-outline-variant/30 z-40 px-space-base flex items-center justify-between"><div class="flex items-center gap-space-sm text-on-surface-variant"><span class="material-symbols-outlined text-[18px] text-outline">view_kanban</span><span class="font-body-sm text-body-sm hover:text-on-surface cursor-pointer">Sprint 14</span><span class="text-outline text-xs">/</span><span class="font-label-md text-label-md text-on-surface font-semibold">Checkout &amp; Auth</span><div class="hidden md:flex items-center gap-1.5 ml-space-md"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-label-sm text-[11px]"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Prod Ready</span><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary-container/60 text-on-secondary-container font-label-sm text-[11px]">Agent v2.4</span></div></div><div class="flex items-center gap-space-md"><div class="relative flex items-center"><div class="flex items-center bg-surface-container-low border border-outline-variant/40 rounded-lg px-2.5 py-1 text-on-surface-variant hover:border-primary focus-within:border-primary focus-within:ring-1 focus-within:ring-primary transition-all"><span class="material-symbols-outlined text-[18px] text-outline mr-2">mic</span><input class="bg-transparent border-none outline-none font-body-sm text-body-sm text-on-surface placeholder:text-outline w-64" placeholder="Search decisions or ask voice agent..." type="text"><kbd class="font-code-inline text-[10px] bg-surface-container-lowest border border-outline-variant px-1 rounded text-outline ml-1">⌘K</kbd></div></div><div class="flex items-center gap-space-sm pl-space-xs border-l border-outline-variant/30"><button aria-label="Notifications" class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container transition-colors"><span class="material-symbols-outlined text-[20px]">notifications</span></button><img alt="Profile" class="w-8 h-8 rounded-full object-cover ring-1 ring-outline-variant/40" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDad8cFaJTPHBqyUUtdhiJPztmdNM3OLAs-tqIP7hvwejza3Mf3See1pBmqoCCWZPzvVlwBxpW-Lv77AVyk6mGWC0Yr_hfhdsGFHrYqR109iAe_w34Ckdv_H4cmUqZjpELVe5Oj9i2uIjQaTC7qgtY1v284Gno0YGn-vmGMrwjbtDUk2UHX3i9RLG3vG3ZNbOpp9MukHvHvezk0GGv0WU-8Nc475DQJrSg9EVR3wvwH"></div></div></header><main class="w-full pt-14 bg-surface min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen"><div class="flex flex-col w-full">
+<div class="p-space-lg lg:p-space-xl flex flex-col xl:flex-row gap-space-lg items-start">
+<!-- ========================================== -->
+<!-- COLUMN 1: MAIN CENTER WORKSPACE (~68%)      -->
+<!-- ========================================== -->
+<div class="flex-1 w-full xl:w-8/12 flex flex-col gap-space-lg min-w-0">
+<!-- TOP CONTROL & SPRINT HEADER BAR -->
+<section class="bg-surface-container-lowest rounded-xl p-space-base shadow-sm flex flex-col gap-space-md">
+<!-- Top Row: Title, Health, Dates, Push to Talk -->
+<div class="flex flex-wrap items-center justify-between gap-space-md">
+<div class="flex flex-wrap items-center gap-space-sm min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-headline-lg text-headline-lg text-on-surface tracking-tight">Sprint 14: Checkout &amp; Auth</span>
+<button class="inline-flex items-center gap-1 px-space-xs py-1 rounded bg-surface-container-low hover:bg-surface-container text-on-surface-variant font-label-md text-label-md transition-colors" title="Switch Sprint">
+<span>Active</span>
+<span class="material-symbols-outlined text-[16px]">expand_more</span>
+</button>
+</div>
+<!-- Health Badge -->
+<div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 font-label-sm text-label-sm">
+<span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+<span>86% Verified</span>
+</div>
+<!-- Date Badge -->
+<div class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]">calendar_today</span>
+<span>Oct 14 - Oct 28</span>
+</div>
+</div>
+<!-- Deep Indigo Push-to-Talk Button -->
+<div class="flex items-center gap-space-xs">
+<button class="inline-flex items-center gap-2 px-4 py-2 bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md rounded-lg shadow-sm transition-all transform active:scale-95 group" id="voice-ptt-btn">
+<span class="relative flex h-2.5 w-2.5">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
+<span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400"></span>
+</span>
+<span class="material-symbols-outlined text-[18px]">mic</span>
+<span>Push-to-Talk Voice Query</span>
+<kbd class="font-code-inline text-[10px] bg-white/20 px-1.5 py-0.5 rounded text-white ml-1">⌥ Space</kbd>
+</button>
+</div>
+</div>
+<!-- Filter Pills Bar & Sync Metrics Micro Strip -->
+<div class="flex flex-wrap items-center justify-between gap-space-sm pt-space-xs bg-surface-container-low/40 rounded-lg px-space-sm py-1.5">
+<!-- Filters -->
+<div class="flex flex-wrap items-center gap-1.5">
+<button class="px-2.5 py-1 rounded font-label-sm text-label-sm bg-primary-container text-on-primary shadow-xs">
+              All (12)
+            </button>
+<button class="px-2.5 py-1 rounded font-label-sm text-label-sm bg-surface-container text-on-surface-variant hover:bg-surface-container-high transition-colors">
+              Needs Attention (2)
+            </button>
+<button class="px-2.5 py-1 rounded font-label-sm text-label-sm bg-surface-container text-on-surface-variant hover:bg-surface-container-high transition-colors">
+              Partial (1)
+            </button>
+<button class="px-2.5 py-1 rounded font-label-sm text-label-sm bg-surface-container text-on-surface-variant hover:bg-surface-container-high transition-colors">
+              Verified (9)
+            </button>
+</div>
+<!-- Live Acoustic Indexer Micro Metric -->
+<div class="flex items-center gap-space-sm text-on-surface-variant font-label-sm text-label-sm">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px] text-tertiary">sync</span>
+<span>Automated Git ↔ Jira Cross-Scan:</span>
+</span>
+<span class="font-code-inline text-primary-container font-semibold">T-Minus 4m</span>
+</div>
+</div>
+</section>
+<!-- MULTI-STAGE TASK CARDS LIST -->
+<section class="flex flex-col gap-space-base">
+<!-- CARD 1: PAYMENT RETRY LOGIC (PARTIAL WARNING) -->
+<article class="bg-surface-container-lowest rounded-xl p-space-base shadow-sm hover:shadow-md transition-shadow flex flex-col gap-space-md">
+<!-- Header: Title, Assignee, Updated -->
+<div class="flex flex-wrap items-start justify-between gap-space-sm">
+<div class="flex flex-col gap-0.5">
+<div class="flex items-center gap-2">
+<span class="font-code-inline text-code-inline font-semibold text-primary">PROJ-412</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Payment Retry Logic</h2>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Stripe exponential backoff &amp; idempotent refund triggers</p>
+</div>
+<div class="flex items-center gap-space-sm font-label-sm text-label-sm text-on-surface-variant">
+<div class="flex items-center gap-1.5 bg-surface-container-low px-2 py-1 rounded">
+<span class="material-symbols-outlined text-[16px] text-secondary">person</span>
+<span class="font-semibold text-on-surface">Sarah K.</span>
+<span class="text-outline text-[11px]">(Senior Backend)</span>
+</div>
+<span class="flex items-center gap-1 text-outline">
+<span class="material-symbols-outlined text-[14px]">history</span>
+                24m ago
+              </span>
+</div>
+</div>
+<!-- 4-Stage Horizontal Pipeline Stepper -->
+<div class="bg-surface-container-low/60 rounded-lg p-space-sm flex flex-col gap-2">
+<div class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-center">
+<!-- Step 1: Scoped (Done) -->
+<div class="flex items-center gap-2 bg-emerald-50 text-emerald-900 rounded p-2 text-left">
+<span class="material-symbols-outlined text-emerald-600 text-[18px]">check_circle</span>
+<div class="min-w-0">
+<div class="font-label-sm text-[10px] text-emerald-700 uppercase">Step 01</div>
+<div class="font-label-md text-label-md font-semibold truncate">Scoped (Jira)</div>
+</div>
+</div>
+<!-- Step 2: Code PR (Done) -->
+<div class="flex items-center gap-2 bg-emerald-50 text-emerald-900 rounded p-2 text-left">
+<span class="material-symbols-outlined text-emerald-600 text-[18px]">check_circle</span>
+<div class="min-w-0">
+<div class="font-label-sm text-[10px] text-emerald-700 uppercase">Step 02</div>
+<div class="font-label-md text-label-md font-semibold truncate">Code PR (GitHub)</div>
+</div>
+</div>
+<!-- Step 3: AI Verified (Partial Highlight) -->
+<div class="flex items-center gap-2 bg-amber-50 text-amber-900 rounded p-2 text-left shadow-xs">
+<span class="material-symbols-outlined text-amber-600 text-[18px]">warning</span>
+<div class="min-w-0">
+<div class="font-label-sm text-[10px] text-amber-800 uppercase font-semibold">Step 03</div>
+<div class="font-label-md text-label-md font-semibold truncate">Partial: 3/4 AC Met</div>
+</div>
+</div>
+<!-- Step 4: Ready for UAT (Pending) -->
+<div class="flex items-center gap-2 bg-surface-container text-outline rounded p-2 text-left opacity-75">
+<span class="material-symbols-outlined text-outline text-[18px]">radio_button_unchecked</span>
+<div class="min-w-0">
+<div class="font-label-sm text-[10px] text-outline uppercase">Step 04</div>
+<div class="font-label-md text-label-md truncate">Ready for UAT</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Plain-English Audit Summary Box -->
+<div class="rounded-lg bg-amber-50/70 p-space-sm flex items-start gap-space-sm text-amber-950">
+<span class="material-symbols-outlined text-amber-700 text-[20px] mt-0.5">report_problem</span>
+<div class="flex flex-col gap-0.5 text-body-sm font-body-sm leading-snug">
+<span class="font-semibold text-amber-900">Acceptance Gap Identified</span>
+<span>Retry timer implemented, but max-attempt fallback is missing in PR #412. Automated webhook will loop infinitely on 503 gateway drops.</span>
+</div>
+</div>
+<!-- Source Pills & Actions -->
+<div class="flex flex-wrap items-center justify-between gap-space-sm pt-space-xs">
+<div class="flex flex-wrap items-center gap-space-xs">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-container font-code-inline text-[11px] text-on-surface">
+<span class="w-2 h-2 rounded-sm bg-blue-600"></span>
+<span>Jira PROJ-412</span>
+</span>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-container font-code-inline text-[11px] text-on-surface">
+<span class="material-symbols-outlined text-[14px]">commit</span>
+<span>GitHub PR #412</span>
+</span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-label-sm text-[10px]">
+                1 Unresolved Diff
+              </span>
+</div>
+<div class="flex items-center gap-2">
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-primary font-label-md text-label-md transition-colors">
+<span class="material-symbols-outlined text-[16px]">graphic_eq</span>
+<span>Voice Audit Breakdown</span>
+</button>
+</div>
+</div>
+</article>
+<!-- CARD 2: OAUTH SESSION TIMEOUT (ALL VERIFIED) -->
+<article class="bg-surface-container-lowest rounded-xl p-space-base shadow-sm hover:shadow-md transition-shadow flex flex-col gap-space-md">
+<!-- Header: Title, Assignee, Updated -->
+<div class="flex flex-wrap items-start justify-between gap-space-sm">
+<div class="flex flex-col gap-0.5">
+<div class="flex items-center gap-2">
+<span class="font-code-inline text-code-inline font-semibold text-primary">PROJ-408</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">OAuth Session Timeout</h2>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Silent refresh token renewal with 15-minute grace expiry</p>
+</div>
+<div class="flex items-center gap-space-sm font-label-sm text-label-sm text-on-surface-variant">
+<div class="flex items-center gap-1.5 bg-surface-container-low px-2 py-1 rounded">
+<span class="material-symbols-outlined text-[16px] text-secondary">person</span>
+<span class="font-semibold text-on-surface">David M.</span>
+<span class="text-outline text-[11px]">(Lead Fullstack)</span>
+</div>
+<span class="flex items-center gap-1 text-outline">
+<span class="material-symbols-outlined text-[14px]">history</span>
+                2h ago
+              </span>
+</div>
+</div>
+<!-- 4-Stage Horizontal Pipeline Stepper -->
+<div class="bg-surface-container-low/60 rounded-lg p-space-sm flex flex-col gap-2">
+<div class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-center">
+<!-- Step 1: Scoped (Done) -->
+<div class="flex items-center gap-2 bg-emerald-50 text-emerald-900 rounded p-2 text-left">
+<span class="material-symbols-outlined text-emerald-600 text-[18px]">check_circle</span>
+<div class="min-w-0">
+<div class="font-label-sm text-[10px] text-emerald-700 uppercase">Step 01</div>
+<div class="font-label-md text-label-md font-semibold truncate">Scoped (Jira)</div>
+</div>
+</div>
+<!-- Step 2: Code PR (Done) -->
+<div class="flex items-center gap-2 bg-emerald-50 text-emerald-900 rounded p-2 text-left">
+<span class="material-symbols-outlined text-emerald-600 text-[18px]">check_circle</span>
+<div class="min-w-0">
+<div class="font-label-sm text-[10px] text-emerald-700 uppercase">Step 02</div>
+<div class="font-label-md text-label-md font-semibold truncate">Code PR (GitHub)</div>
+</div>
+</div>
+<!-- Step 3: AI Verified (Done) -->
+<div class="flex items-center gap-2 bg-emerald-50 text-emerald-900 rounded p-2 text-left">
+<span class="material-symbols-outlined text-emerald-600 text-[18px]">check_circle</span>
+<div class="min-w-0">
+<div class="font-label-sm text-[10px] text-emerald-700 uppercase">Step 03</div>
+<div class="font-label-md text-label-md font-semibold truncate">AI Verified</div>
+</div>
+</div>
+<!-- Step 4: Ready for UAT (Highlighted Verified) -->
+<div class="flex items-center gap-2 bg-emerald-100 text-emerald-950 rounded p-2 text-left shadow-xs">
+<span class="material-symbols-outlined text-emerald-700 text-[18px]">verified</span>
+<div class="min-w-0">
+<div class="font-label-sm text-[10px] text-emerald-800 uppercase font-semibold">Step 04</div>
+<div class="font-label-md text-label-md font-semibold truncate">Verified: 4/4 AC Met</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Plain-English Audit Summary Box -->
+<div class="rounded-lg bg-emerald-50/80 p-space-sm flex items-start gap-space-sm text-emerald-950">
+<span class="material-symbols-outlined text-emerald-700 text-[20px] mt-0.5">verified_user</span>
+<div class="flex flex-col gap-0.5 text-body-sm font-body-sm leading-snug">
+<span class="font-semibold text-emerald-900">Synchronized Decision Match</span>
+<span>All acceptance criteria verified against merged PR #405 and client email approval. Session edge cases safely guarded.</span>
+</div>
+</div>
+<!-- Source Pills & Actions -->
+<div class="flex flex-wrap items-center justify-between gap-space-sm pt-space-xs">
+<div class="flex flex-wrap items-center gap-space-xs">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-container font-code-inline text-[11px] text-on-surface">
+<span class="w-2 h-2 rounded-sm bg-blue-600"></span>
+<span>Jira PROJ-408</span>
+</span>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-container font-code-inline text-[11px] text-on-surface">
+<span class="material-symbols-outlined text-[14px]">commit</span>
+<span>GitHub PR #405</span>
+</span>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-container font-code-inline text-[11px] text-on-surface">
+<span class="material-symbols-outlined text-[14px]">mail</span>
+<span>Email Oct 14: Client Signoff</span>
+</span>
+</div>
+<div class="flex items-center gap-2">
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-tertiary-container font-label-md text-label-md transition-colors">
+<span class="material-symbols-outlined text-[16px]">visibility</span>
+<span>View Proof Trace</span>
+</button>
+</div>
+</div>
+</article>
+<!-- CARD 3: REFUND WEBHOOK HANDLER (MISMATCH / BLOCKER) -->
+<article class="bg-surface-container-lowest rounded-xl p-space-base shadow-sm hover:shadow-md transition-shadow flex flex-col gap-space-md">
+<!-- Header: Title, Assignee, Updated -->
+<div class="flex flex-wrap items-start justify-between gap-space-sm">
+<div class="flex flex-col gap-0.5">
+<div class="flex items-center gap-2">
+<span class="font-code-inline text-code-inline font-semibold text-primary">PROJ-419</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Refund Webhook Handler</h2>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Cross-gateway HMAC signatures and balance reconciliation</p>
+</div>
+<div class="flex items-center gap-space-sm font-label-sm text-label-sm text-on-surface-variant">
+<div class="flex items-center gap-1.5 bg-surface-container-low px-2 py-1 rounded">
+<span class="material-symbols-outlined text-[16px] text-secondary">person</span>
+<span class="font-semibold text-on-surface">Alex R.</span>
+<span class="text-outline text-[11px]">(Integration Eng)</span>
+</div>
+<span class="flex items-center gap-1 text-outline">
+<span class="material-symbols-outlined text-[14px]">history</span>
+                12m ago
+              </span>
+</div>
+</div>
+<!-- 4-Stage Horizontal Pipeline Stepper -->
+<div class="bg-surface-container-low/60 rounded-lg p-space-sm flex flex-col gap-2">
+<div class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-center">
+<!-- Step 1: Scoped (Done) -->
+<div class="flex items-center gap-2 bg-emerald-50 text-emerald-900 rounded p-2 text-left">
+<span class="material-symbols-outlined text-emerald-600 text-[18px]">check_circle</span>
+<div class="min-w-0">
+<div class="font-label-sm text-[10px] text-emerald-700 uppercase">Step 01</div>
+<div class="font-label-md text-label-md font-semibold truncate">Scoped (Jira)</div>
+</div>
+</div>
+<!-- Step 2: Code PR (Mismatch Blocker) -->
+<div class="flex items-center gap-2 bg-rose-50 text-rose-900 rounded p-2 text-left shadow-xs">
+<span class="material-symbols-outlined text-rose-600 text-[18px]">error</span>
+<div class="min-w-0">
+<div class="font-label-sm text-[10px] text-rose-800 uppercase font-semibold">Step 02</div>
+<div class="font-label-md text-label-md font-semibold truncate">Mismatch / Blocker</div>
+</div>
+</div>
+<!-- Step 3: AI Verified (Blocked) -->
+<div class="flex items-center gap-2 bg-surface-container text-outline rounded p-2 text-left opacity-75">
+<span class="material-symbols-outlined text-outline text-[18px]">block</span>
+<div class="min-w-0">
+<div class="font-label-sm text-[10px] text-outline uppercase">Step 03</div>
+<div class="font-label-md text-label-md truncate">Blocked</div>
+</div>
+</div>
+<!-- Step 4: Ready for UAT (Pending) -->
+<div class="flex items-center gap-2 bg-surface-container text-outline rounded p-2 text-left opacity-75">
+<span class="material-symbols-outlined text-outline text-[18px]">radio_button_unchecked</span>
+<div class="min-w-0">
+<div class="font-label-sm text-[10px] text-outline uppercase">Step 04</div>
+<div class="font-label-md text-label-md truncate">Ready for UAT</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Plain-English Audit Summary Box -->
+<div class="rounded-lg bg-rose-50/80 p-space-sm flex items-start gap-space-sm text-rose-950">
+<span class="material-symbols-outlined text-rose-700 text-[20px] mt-0.5">fmd_bad</span>
+<div class="flex flex-col gap-0.5 text-body-sm font-body-sm leading-snug">
+<span class="font-semibold text-rose-900">Critical Status Discrepancy</span>
+<span>Marked &#34;Done&#34; in Jira, but linked PR #418 is still unmerged with 2 unresolved review comments regarding missing idempotent keys.</span>
+</div>
+</div>
+<!-- Source Pills & Actions -->
+<div class="flex flex-wrap items-center justify-between gap-space-sm pt-space-xs">
+<div class="flex flex-wrap items-center gap-space-xs">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-container font-code-inline text-[11px] text-on-surface">
+<span class="w-2 h-2 rounded-sm bg-blue-600"></span>
+<span>Jira PROJ-419</span>
+</span>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-rose-100 text-rose-900 font-code-inline text-[11px]">
+<span class="material-symbols-outlined text-[14px]">comment</span>
+<span>GitHub PR #418 (2 Comments)</span>
+</span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-50 text-rose-700 font-label-sm text-[10px]">
+                Unmerged Branch
+              </span>
+</div>
+<div class="flex items-center gap-2">
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-container text-on-primary hover:bg-primary font-label-md text-label-md shadow-xs transition-colors">
+<span class="material-symbols-outlined text-[16px]">send</span>
+<span>Draft Slack/Email Ping</span>
+</button>
+</div>
+</div>
+</article>
+</section>
+<!-- LIVE SYSTEM AUDIT FOOTER METRIC -->
+<footer class="bg-surface-container-low rounded-xl p-space-base flex flex-wrap items-center justify-between gap-space-md text-on-surface-variant font-body-sm text-body-sm">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-primary text-[20px]">record_voice_over</span>
+<span>VeriVoice AI continuously listening on Jira webhook stream and PR review comments.</span>
+</div>
+<div class="flex items-center gap-space-sm font-label-sm text-label-sm">
+<span class="flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            Sync Fidelity: 99.4%
+          </span>
+<span class="text-outline">Engine: Whisper + GPT-4o Decision Model</span>
+</div>
+</footer>
+</div>
+<!-- ========================================== -->
+<!-- COLUMN 2: RIGHT STICKY SIDEBAR (~32%)      -->
+<!-- ========================================== -->
+<aside class="w-full xl:w-4/12 xl:sticky xl:top-20 flex flex-col gap-space-md">
+<div class="bg-slate-50/90 rounded-xl p-space-base shadow-sm flex flex-col gap-space-base">
+<!-- SIDEBAR SECTION HEADER -->
+<div class="flex flex-col gap-1 pb-space-sm">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Action Items</h3>
+<span class="px-2 py-0.5 rounded-full font-label-sm text-label-sm bg-rose-600 text-white font-semibold">
+                4
+              </span>
+</div>
+<div class="flex items-center gap-1 text-on-surface-variant">
+<button class="w-7 h-7 rounded flex items-center justify-center hover:bg-surface-container transition-colors" title="Filter actions">
+<span class="material-symbols-outlined text-[18px]">filter_list</span>
+</button>
+<button class="w-7 h-7 rounded flex items-center justify-center hover:bg-surface-container transition-colors" title="Sort items">
+<span class="material-symbols-outlined text-[18px]">swap_vert</span>
+</button>
+</div>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Extracted from voice notes, emails &amp; git diffs</p>
+</div>
+<!-- 4 ACTION ITEM CARDS -->
+<div class="flex flex-col gap-space-base">
+<!-- ACTION ITEM 1: HIGH PRIORITY / DRAFT JIRA TICKET -->
+<div class="bg-surface-container-lowest rounded-lg p-space-sm shadow-xs flex flex-col gap-space-xs hover:shadow-md transition-shadow">
+<div class="flex items-center justify-between gap-2">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-primary text-on-primary font-label-sm text-[10px]">
+                Draft Jira Ticket
+              </span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 font-label-sm text-[10px] font-semibold">
+                High Priority
+              </span>
+</div>
+<h4 class="font-label-md text-label-md font-semibold text-on-surface pt-1 leading-snug">
+              Add max-retry fallback to PROJ-412
+            </h4>
+<div class="flex items-center gap-1.5 text-on-surface-variant font-label-sm text-[11px]">
+<span class="material-symbols-outlined text-[14px] text-tertiary">mic</span>
+<span class="truncate">Extracted from Voice Note (10m ago) • PO Memo #88</span>
+</div>
+<div class="flex items-center justify-between gap-2 pt-space-xs">
+<button class="px-3 py-1.5 bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md rounded shadow-xs transition-colors flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px]">send</span>
+<span>Push to Jira</span>
+</button>
+<div class="flex items-center gap-1 font-label-md text-label-md">
+<button class="px-2 py-1 text-on-surface-variant hover:text-on-surface hover:bg-surface-container rounded transition-colors">
+                  Edit
+                </button>
+<button class="px-2 py-1 text-outline hover:text-error hover:bg-surface-container rounded transition-colors">
+                  Dismiss
+                </button>
+</div>
+</div>
+</div>
+<!-- ACTION ITEM 2: EMAIL DRAFT / MERGE BLOCKER -->
+<div class="bg-surface-container-lowest rounded-lg p-space-sm shadow-xs flex flex-col gap-space-xs hover:shadow-md transition-shadow">
+<div class="flex items-center justify-between gap-2">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 font-label-sm text-[10px]">
+                Email Draft
+              </span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 font-label-sm text-[10px] font-semibold">
+                Needs Review
+              </span>
+</div>
+<h4 class="font-label-md text-label-md font-semibold text-on-surface pt-1 leading-snug">
+              Clarify PR #418 merge blocker with Tech Lead
+            </h4>
+<div class="flex items-center gap-1.5 text-on-surface-variant font-label-sm text-[11px]">
+<span class="material-symbols-outlined text-[14px] text-secondary">mark_email_unread</span>
+<span class="truncate">Tagged: Save to Gmail Draft • &#34;Webhook Staging Issues&#34;</span>
+</div>
+<div class="flex items-center justify-between gap-2 pt-space-xs">
+<button class="px-3 py-1.5 bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md rounded transition-colors flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px]">save</span>
+<span>Save Draft</span>
+</button>
+<div class="flex items-center gap-1 font-label-md text-label-md">
+<button class="px-2 py-1 text-on-surface-variant hover:text-on-surface hover:bg-surface-container rounded transition-colors">
+                  Preview
+                </button>
+<button class="px-2 py-1 text-outline hover:text-error hover:bg-surface-container rounded transition-colors">
+                  Dismiss
+                </button>
+</div>
+</div>
+</div>
+<!-- ACTION ITEM 3: SCOPE ALERT / CLIENT EMAIL -->
+<div class="bg-surface-container-lowest rounded-lg p-space-sm shadow-xs flex flex-col gap-space-xs hover:shadow-md transition-shadow">
+<div class="flex items-center justify-between gap-2">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-label-sm text-[10px]">
+                Scope Alert
+              </span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-label-sm text-[10px]">
+                Unscheduled
+              </span>
+</div>
+<h4 class="font-label-md text-label-md font-semibold text-on-surface pt-1 leading-snug">
+              Client email requested CSV export in Q4
+            </h4>
+<div class="flex items-center gap-1.5 text-on-surface-variant font-label-sm text-[11px]">
+<span class="material-symbols-outlined text-[14px] text-primary">contact_mail</span>
+<span class="truncate">client@fintechcorp.io • Not logged in Jira yet</span>
+</div>
+<div class="flex items-center justify-between gap-2 pt-space-xs">
+<button class="px-3 py-1.5 bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md rounded shadow-xs transition-colors flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px]">add_task</span>
+<span>Create Story</span>
+</button>
+<div class="flex items-center gap-1 font-label-md text-label-md">
+<button class="px-2 py-1 text-on-surface-variant hover:text-on-surface hover:bg-surface-container rounded transition-colors">
+                  Link
+                </button>
+<button class="px-2 py-1 text-outline hover:text-error hover:bg-surface-container rounded transition-colors">
+                  Dismiss
+                </button>
+</div>
+</div>
+</div>
+<!-- ACTION ITEM 4: MOM REVIEW / MINUTES OF MEETING -->
+<div class="bg-surface-container-lowest rounded-lg p-space-sm shadow-xs flex flex-col gap-space-xs hover:shadow-md transition-shadow">
+<div class="flex items-center justify-between gap-2">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 font-label-sm text-[10px]">
+                MOM Review
+              </span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 font-label-sm text-[10px]">
+                Today
+              </span>
+</div>
+<h4 class="font-label-md text-label-md font-semibold text-on-surface pt-1 leading-snug">
+              Client Sync Minutes (12:30 PM)
+            </h4>
+<div class="flex items-center gap-1.5 text-on-surface-variant font-label-sm text-[11px]">
+<span class="material-symbols-outlined text-[14px] text-secondary">forum</span>
+<span class="truncate">2 decisions captured • 1 pending approval VP Eng</span>
+</div>
+<div class="flex items-center justify-between gap-2 pt-space-xs">
+<button class="px-3 py-1.5 bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md rounded shadow-xs transition-colors flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px]">check_circle</span>
+<span>Review &amp; Save</span>
+</button>
+<div class="flex items-center gap-1 font-label-md text-label-md">
+<button class="px-2 py-1 text-on-surface-variant hover:text-on-surface hover:bg-surface-container rounded transition-colors">
+                  Quick View
+                </button>
+</div>
+</div>
+</div>
+</div>
+<!-- VOICE INPUT DOCK HELPER -->
+<div class="bg-surface-container-low/70 rounded-lg p-space-sm flex items-center gap-2 text-on-surface-variant">
+<span class="material-symbols-outlined text-[18px] text-tertiary">info</span>
+<span class="font-body-sm text-[12px] leading-tight">
+            Holding <kbd class="font-code-inline text-[10px] bg-white px-1 py-0.5 rounded shadow-2xs">⌥ Space</kbd> anywhere triggers conversational search or ticket generation.
+          </span>
+</div>
+</div>
+</aside>
+</div>
+<!-- INTERACTIVE CLIENT SCRIPTS FOR PUSH-TO-TALK & FEEDBACK -->
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const pttBtn = document.getElementById('voice-ptt-btn');
+      let isRecording = false;
+
+      function toggleRecording() {
+        isRecording = !isRecording;
+        if (isRecording) {
+          pttBtn.classList.remove('bg-primary-container', 'hover:bg-primary');
+          pttBtn.classList.add('bg-rose-600', 'hover:bg-rose-700', 'animate-pulse');
+          pttBtn.querySelector('span:nth-child(2)').textContent = 'graphic_eq';
+          pttBtn.querySelector('span:nth-child(3)').textContent = 'Listening (Release to Parse)...';
+        } else {
+          pttBtn.classList.remove('bg-rose-600', 'hover:bg-rose-700', 'animate-pulse');
+          pttBtn.classList.add('bg-primary-container', 'hover:bg-primary');
+          pttBtn.querySelector('span:nth-child(2)').textContent = 'mic';
+          pttBtn.querySelector('span:nth-child(3)').textContent = 'Push-to-Talk Voice Query';
+        }
+      }
+
+      if (pttBtn) {
+        pttBtn.addEventListener('click', toggleRecording);
+      }
+
+      // Keyboard shortcut ⌥ Space (Option+Space)
+      window.addEventListener('keydown', (e) => {
+        if (e.altKey && e.code === 'Space') {
+          e.preventDefault();
+          toggleRecording();
+        }
+      });
+    });
+  </script>
+</div></main></div></body></html>

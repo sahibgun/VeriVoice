@@ -1,0 +1,29 @@
+name: verivoice_app
+description: "VeriVoice — Voice-Powered Enterprise Knowledge & Decision Agent"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  flutter_riverpod: ^3.4.3
+  http: ^1.6.0
+  web_socket_channel: ^3.0.3
+  pdf: ^3.13.1
+  printing: ^5.15.1
+  shared_preferences: ^2.5.6
+  url_launcher: ^6.3.3
+  uuid: ^4.5.3
+  web: ^1.1.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

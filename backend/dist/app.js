@@ -1,0 +1,74 @@
+import http from 'node:http';
+import cors from 'cors';
+import express from 'express';
+import { config } from './config.js';
+import { VeriVoiceStore } from './data/store.js';
+import { SessionManager } from './middleware/auth.js';
+import { createActionsRouter } from './routes/actionsRoutes.js';
+import { createAdminRouter } from './routes/adminRoutes.js';
+import { createAuthRouter } from './routes/authRoutes.js';
+import { createMemoryRouter } from './routes/memoryRoutes.js';
+import { createNotesRouter } from './routes/notesRoutes.js';
+import { createReportsRouter } from './routes/reportsRoutes.js';
+import { createSettingsRouter } from './routes/settingsRoutes.js';
+import { createSprintRouter } from './routes/sprintRoutes.js';
+import { createVoiceRouter } from './routes/voiceRoutes.js';
+import { AnalyticsService } from './services/analyticsService.js';
+import { AuditEngine } from './services/auditEngine.js';
+import { GeminiClientService } from './services/geminiClient.js';
+import { MemoryEngine } from './services/memoryEngine.js';
+import { MomEngine } from './services/momEngine.js';
+import { ReportGenerator } from './services/reportGenerator.js';
+import { VoiceOrchestrator } from './services/voiceOrchestrator.js';
+import { WriteExecutor } from './services/writeExecutor.js';
+export function createVeriVoiceApp(persistPath) {
+    const store = new VeriVoiceStore(persistPath);
+    const sessionManager = new SessionManager(store);
+    const gemini = new GeminiClientService();
+    const analytics = new AnalyticsService(store);
+    const auditEngine = new AuditEngine(store, gemini, analytics);
+    const memoryEngine = new MemoryEngine(store, gemini, analytics);
+    const momEngine = new MomEngine(store, gemini, analytics);
+    const writeExecutor = new WriteExecutor(store, analytics);
+    const reportGenerator = new ReportGenerator(store, gemini, analytics);
+    const voiceOrchestrator = new VoiceOrchestrator(store, sessionManager, auditEngine, memoryEngine, momEngine, analytics);
+    const app = express();
+    app.use(cors({ origin: config.corsOrigin }));
+    app.use(express.json({ limit: '4mb' }));
+    app.get('/health', (_req, res) => {
+        res.json({
+            status: 'ok',
+            service: 'verivoice-agent-backend',
+            gemini_live_configured: gemini.isLiveEnabled(),
+            engine: gemini.isLiveEnabled() ? 'gemini-enterprise-adk' : 'grounded-deterministic',
+            timestamp: new Date().toISOString(),
+        });
+    });
+    app.get('/', (_req, res) => {
+        res.json({
+            name: 'VeriVoice Agent Backend API',
+            status: 'online',
+            version: '1.0.0',
+            endpoints: {
+                health: '/health',
+                auth: '/api/auth/sso-login',
+                sprints: '/api/sprints/sprint-14',
+                memory: '/api/memory/query',
+                voiceWs: '/ws/voice'
+            },
+            frontendNotice: 'To use the UI dashboard, run the Flutter frontend: flutter run -d chrome'
+        });
+    });
+    app.use('/api/auth', createAuthRouter(store, sessionManager, analytics));
+    app.use('/api', createSprintRouter(store, sessionManager, auditEngine, analytics));
+    app.use('/api/memory', createMemoryRouter(sessionManager, memoryEngine));
+    app.use('/api/notes', createNotesRouter(store, sessionManager, momEngine));
+    app.use('/api/actions', createActionsRouter(store, sessionManager, writeExecutor));
+    app.use('/api/reports', createReportsRouter(store, sessionManager, reportGenerator));
+    app.use('/api/settings', createSettingsRouter(store, sessionManager));
+    app.use('/api/admin', createAdminRouter(store, sessionManager, analytics));
+    app.use('/api/voice', createVoiceRouter(sessionManager, voiceOrchestrator));
+    const server = http.createServer(app);
+    voiceOrchestrator.attachWebSocket(server);
+    return { app, server, store, sessionManager, voiceOrchestrator };
+}

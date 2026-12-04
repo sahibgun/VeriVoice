@@ -1,0 +1,786 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
+import '../api/api_client.dart';
+import '../api/voice_platform_bridge.dart';
+import '../models/models.dart';
+
+final apiClientProvider = Provider<VeriVoiceApiClient>((ref) {
+  return VeriVoiceApiClient();
+});
+
+final voiceBridgeProvider = Provider<VoicePlatformBridge>((ref) {
+  return VoicePlatformBridge();
+});
+
+enum AppSection {
+  voiceHub,
+  tasksAndAudits,
+  projectMemory,
+  notesAndReports,
+  settings,
+  adminConsole,
+}
+
+class VoiceCardEntry {
+  final String id;
+  final String userPrompt;
+  final String intent;
+  final String spokenBrief;
+  final String cardType;
+  final bool privacyMuted;
+  final int latencyMs;
+  final Map<String, dynamic> payload;
+  final DateTime createdAt;
+
+  const VoiceCardEntry({
+    required this.id,
+    required this.userPrompt,
+    required this.intent,
+    required this.spokenBrief,
+    required this.cardType,
+    required this.privacyMuted,
+    required this.latencyMs,
+    required this.payload,
+    required this.createdAt,
+  });
+}
+
+class VeriVoiceState {
+  final bool loading;
+  final String? errorBanner;
+  final bool sessionExpired;
+  final List<SsoPersona> personas;
+  final UserProfile? user;
+  final bool onboardingCompleted;
+  final List<ConnectorStatus> connectors;
+  final List<SprintInfo> sprints;
+  final String activeSprintId;
+  final String auditStatusFilter;
+  final Map<String, int> auditCounts;
+  final List<VerificationAudit> audits;
+  final String? selectedStoryKey;
+  final AppSection activeSection;
+  final List<PendingActionDraft> drafts;
+  final int pendingActionsCount;
+  final Set<String> inFlightDraftIds;
+  final List<VoiceNoteMom> moms;
+  final List<GeneratedReportModel> reports;
+  final List<MemoryTimelineItem> timeline;
+  final MemoryQueryResultModel? memoryResult;
+  final List<String> glossaryTerms;
+  final Map<String, dynamic>? adminOverview;
+
+  // Voice Hub live session state
+  final bool isListening;
+  final bool isProcessing;
+  final bool isSpeaking;
+  final String? liveAcknowledgment;
+  final String liveTranscript;
+  final String? activePlayingAudioId;
+  final List<VoiceCardEntry> voiceCards;
+
+  const VeriVoiceState({
+    this.loading = false,
+    this.errorBanner,
+    this.sessionExpired = false,
+    this.personas = const [],
+    this.user,
+    this.onboardingCompleted = false,
+    this.connectors = const [],
+    this.sprints = const [],
+    this.activeSprintId = 'sprint-14',
+    this.auditStatusFilter = 'all',
+    this.auditCounts = const {},
+    this.audits = const [],
+    this.selectedStoryKey,
+    this.activeSection = AppSection.tasksAndAudits,
+    this.drafts = const [],
+    this.pendingActionsCount = 0,
+    this.inFlightDraftIds = const {},
+    this.moms = const [],
+    this.reports = const [],
+    this.timeline = const [],
+    this.memoryResult,
+    this.glossaryTerms = const [],
+    this.adminOverview,
+    this.isListening = false,
+    this.isProcessing = false,
+    this.isSpeaking = false,
+    this.liveAcknowledgment,
+    this.liveTranscript = '',
+    this.activePlayingAudioId,
+    this.voiceCards = const [],
+  });
+
+  VeriVoiceState copyWith({
+    bool? loading,
+    String? errorBanner,
+    bool clearError = false,
+    bool? sessionExpired,
+    List<SsoPersona>? personas,
+    UserProfile? user,
+    bool clearUser = false,
+    bool? onboardingCompleted,
+    List<ConnectorStatus>? connectors,
+    List<SprintInfo>? sprints,
+    String? activeSprintId,
+    String? auditStatusFilter,
+    Map<String, int>? auditCounts,
+    List<VerificationAudit>? audits,
+    String? selectedStoryKey,
+    bool clearSelectedStory = false,
+    AppSection? activeSection,
+    List<PendingActionDraft>? drafts,
+    int? pendingActionsCount,
+    Set<String>? inFlightDraftIds,
+    List<VoiceNoteMom>? moms,
+    List<GeneratedReportModel>? reports,
+    List<MemoryTimelineItem>? timeline,
+    MemoryQueryResultModel? memoryResult,
+    bool clearMemoryResult = false,
+    List<String>? glossaryTerms,
+    Map<String, dynamic>? adminOverview,
+    bool? isListening,
+    bool? isProcessing,
+    bool? isSpeaking,
+    String? liveAcknowledgment,
+    bool clearLiveAck = false,
+    String? liveTranscript,
+    String? activePlayingAudioId,
+    bool clearPlayingAudio = false,
+    List<VoiceCardEntry>? voiceCards,
+  }) {
+    return VeriVoiceState(
+      loading: loading ?? this.loading,
+      errorBanner: clearError ? null : (errorBanner ?? this.errorBanner),
+      sessionExpired: sessionExpired ?? this.sessionExpired,
+      personas: personas ?? this.personas,
+      user: clearUser ? null : (user ?? this.user),
+      onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
+      connectors: connectors ?? this.connectors,
+      sprints: sprints ?? this.sprints,
+      activeSprintId: activeSprintId ?? this.activeSprintId,
+      auditStatusFilter: auditStatusFilter ?? this.auditStatusFilter,
+      auditCounts: auditCounts ?? this.auditCounts,
+      audits: audits ?? this.audits,
+      selectedStoryKey: clearSelectedStory
+          ? null
+          : (selectedStoryKey ?? this.selectedStoryKey),
+      activeSection: activeSection ?? this.activeSection,
+      drafts: drafts ?? this.drafts,
+      pendingActionsCount: pendingActionsCount ?? this.pendingActionsCount,
+      inFlightDraftIds: inFlightDraftIds ?? this.inFlightDraftIds,
+      moms: moms ?? this.moms,
+      reports: reports ?? this.reports,
+      timeline: timeline ?? this.timeline,
+      memoryResult:
+          clearMemoryResult ? null : (memoryResult ?? this.memoryResult),
+      glossaryTerms: glossaryTerms ?? this.glossaryTerms,
+      adminOverview: adminOverview ?? this.adminOverview,
+      isListening: isListening ?? this.isListening,
+      isProcessing: isProcessing ?? this.isProcessing,
+      isSpeaking: isSpeaking ?? this.isSpeaking,
+      liveAcknowledgment: clearLiveAck
+          ? null
+          : (liveAcknowledgment ?? this.liveAcknowledgment),
+      liveTranscript: liveTranscript ?? this.liveTranscript,
+      activePlayingAudioId: clearPlayingAudio
+          ? null
+          : (activePlayingAudioId ?? this.activePlayingAudioId),
+      voiceCards: voiceCards ?? this.voiceCards,
+    );
+  }
+}
+
+class VeriVoiceController extends Notifier<VeriVoiceState> {
+  WebSocketChannel? _wsChannel;
+  StreamSubscription? _wsSub;
+  String _pendingVoicePrompt = '';
+
+  VeriVoiceApiClient get _api => ref.read(apiClientProvider);
+  VoicePlatformBridge get _voice => ref.read(voiceBridgeProvider);
+
+  @override
+  VeriVoiceState build() {
+    ref.onDispose(() {
+      _wsSub?.cancel();
+      _wsChannel?.sink.close();
+    });
+    Future.microtask(loadPersonas);
+    return const VeriVoiceState();
+  }
+
+  Future<void> loadPersonas() async {
+    try {
+      final res = await _api.get('/api/auth/personas');
+      final list = ((res['personas'] as List?) ?? [])
+          .map((e) => SsoPersona.fromJson(e as Map<String, dynamic>))
+          .toList();
+      state = state.copyWith(personas: list, clearError: true);
+    } catch (e) {
+      state = state.copyWith(
+        errorBanner:
+            'Backend server unreachable (${_api.baseUrl}). Start backend to connect live.',
+      );
+    }
+  }
+
+  Future<bool> signInWithSso({String? userId, String? email}) async {
+    state = state.copyWith(loading: true, clearError: true, sessionExpired: false);
+    try {
+      final res = await _api.post('/api/auth/sso-login', {
+        'user_id': ?userId,
+        'email': ?email,
+      });
+      _api.token = res['token'] as String;
+      final user = UserProfile.fromJson(res['user'] as Map<String, dynamic>);
+      final connectors = ((res['connectors'] as List?) ?? [])
+          .map((e) => ConnectorStatus.fromJson(e as Map<String, dynamic>))
+          .toList();
+
+      state = state.copyWith(
+        loading: false,
+        user: user,
+        connectors: connectors,
+        onboardingCompleted: false,
+        activeSection: user.role == 'Admin'
+            ? AppSection.adminConsole
+            : AppSection.tasksAndAudits,
+      );
+      _connectVoiceSocket();
+      await refreshWorkspaceData();
+      return true;
+    } on ApiException catch (e) {
+      state = state.copyWith(loading: false, errorBanner: e.message);
+      return false;
+    } catch (e) {
+      state = state.copyWith(loading: false, errorBanner: e.toString());
+      return false;
+    }
+  }
+
+  void completeOnboarding() {
+    state = state.copyWith(onboardingCompleted: true);
+  }
+
+  Future<void> signOut() async {
+    try {
+      await _api.post('/api/auth/logout');
+    } catch (_) {}
+    _wsSub?.cancel();
+    _wsChannel?.sink.close();
+    _api.token = null;
+    state = VeriVoiceState(personas: state.personas);
+  }
+
+  void navigateTo(AppSection section, {String? storyKey}) {
+    state = state.copyWith(
+      activeSection: section,
+      selectedStoryKey: storyKey,
+      clearSelectedStory: storyKey == null,
+    );
+    if (section == AppSection.adminConsole && state.user?.role == 'Admin') {
+      loadAdminOverview();
+    }
+  }
+
+  void openStoryDetail(String issueKey) {
+    state = state.copyWith(
+      activeSection: AppSection.tasksAndAudits,
+      selectedStoryKey: issueKey,
+    );
+  }
+
+  void closeStoryDetail() {
+    state = state.copyWith(clearSelectedStory: true);
+  }
+
+  Future<void> refreshWorkspaceData() async {
+    if (state.user == null) return;
+    try {
+      final results = await Future.wait([
+        _api.get('/api/sprints'),
+        _api.get('/api/sprints/${state.activeSprintId}/audits'),
+        _api.get('/api/actions'),
+        _api.get('/api/notes/moms'),
+        _api.get('/api/reports'),
+        _api.get('/api/memory/timeline'),
+        _api.get('/api/settings/glossary'),
+      ]);
+
+      final sprints = ((results[0]['sprints'] as List?) ?? [])
+          .map((e) => SprintInfo.fromJson(e as Map<String, dynamic>))
+          .toList();
+      final auditsRes = results[1];
+      final audits = ((auditsRes['audits'] as List?) ?? [])
+          .map((e) => VerificationAudit.fromJson(e as Map<String, dynamic>))
+          .toList();
+      final countsRaw = (auditsRes['counts'] as Map<String, dynamic>?) ?? {};
+      final counts = countsRaw.map((k, v) => MapEntry(k, (v as num).toInt()));
+
+      final actionsRes = results[2];
+      final drafts = ((actionsRes['drafts'] as List?) ?? [])
+          .map((e) => PendingActionDraft.fromJson(e as Map<String, dynamic>))
+          .toList();
+      final pendingCount = actionsRes['pending_count'] as int? ?? 0;
+
+      final moms = ((results[3]['moms'] as List?) ?? [])
+          .map((e) => VoiceNoteMom.fromJson(e as Map<String, dynamic>))
+          .toList();
+      final reports = ((results[4]['reports'] as List?) ?? [])
+          .map((e) => GeneratedReportModel.fromJson(e as Map<String, dynamic>))
+          .toList();
+      final timeline = ((results[5]['items'] as List?) ?? [])
+          .map((e) => MemoryTimelineItem.fromJson(e as Map<String, dynamic>))
+          .toList();
+      final glossaryMap =
+          results[6]['glossary'] as Map<String, dynamic>? ?? {};
+      final terms = List<String>.from(glossaryMap['terms'] ?? []);
+
+      state = state.copyWith(
+        sprints: sprints,
+        audits: audits,
+        auditCounts: counts,
+        drafts: drafts,
+        pendingActionsCount: pendingCount,
+        moms: moms,
+        reports: reports,
+        timeline: timeline,
+        glossaryTerms: terms,
+      );
+    } on ApiException catch (e) {
+      if (e.statusCode == 401) {
+        state = state.copyWith(sessionExpired: true, errorBanner: e.message);
+      } else {
+        state = state.copyWith(errorBanner: e.message);
+      }
+    }
+  }
+
+  Future<void> selectSprint(String sprintId) async {
+    state = state.copyWith(activeSprintId: sprintId);
+    await refreshWorkspaceData();
+  }
+
+  void setAuditFilter(String filter) {
+    state = state.copyWith(auditStatusFilter: filter);
+  }
+
+  Future<Map<String, dynamic>> runAudit(
+    String issueKey, {
+    int? prNumber,
+  }) async {
+    state = state.copyWith(isProcessing: true, clearError: true);
+    try {
+      final res = await _api.post('/api/audits/run', {
+        'issue_key': issueKey,
+        'pr_number': ?prNumber,
+      });
+      await refreshWorkspaceData();
+      state = state.copyWith(isProcessing: false);
+      return res;
+    } on ApiException catch (e) {
+      state = state.copyWith(isProcessing: false, errorBanner: e.message);
+      return {'status': 'error', 'message': e.message};
+    }
+  }
+
+  Future<void> submitFeedback(
+    String issueKey,
+    String rating, {
+    String? reasonTag,
+  }) async {
+    try {
+      await _api.post('/api/audits/$issueKey/feedback', {
+        'rating': rating,
+        'reason_tag': ?reasonTag,
+      });
+      await refreshWorkspaceData();
+    } catch (e) {
+      state = state.copyWith(errorBanner: e.toString());
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> searchUnlinkedPrs(String query) async {
+    final res = await _api.get('/api/prs/search?q=${Uri.encodeComponent(query)}');
+    return List<Map<String, dynamic>>.from(res['prs'] ?? []);
+  }
+
+  // --- Voice & Live WebSocket + Barge-In ---
+
+  void _connectVoiceSocket() {
+    _wsSub?.cancel();
+    _wsChannel?.sink.close();
+    try {
+      _wsChannel = _api.connectVoiceSocket();
+      _wsSub = _wsChannel!.stream.listen(
+        (raw) {
+          final msg = jsonDecode(raw as String) as Map<String, dynamic>;
+          final type = msg['type'] as String?;
+          if (type == 'ack') {
+            state = state.copyWith(
+              liveAcknowledgment: msg['acknowledgment'] as String?,
+              isProcessing: true,
+            );
+          } else if (type == 'result') {
+            _handleVoiceResult(
+              _pendingVoicePrompt.isNotEmpty
+                  ? _pendingVoicePrompt
+                  : (msg['intent'] as String? ?? 'Voice Query'),
+              msg,
+            );
+          } else if (type == 'interrupted') {
+            state = state.copyWith(
+              isProcessing: false,
+              isSpeaking: false,
+              clearLiveAck: true,
+            );
+          } else if (type == 'session_revoked') {
+            state = state.copyWith(
+              sessionExpired: true,
+              errorBanner: msg['message'] as String?,
+            );
+          }
+        },
+        onError: (_) {},
+      );
+    } catch (_) {}
+  }
+
+  Future<void> startPushToTalk() async {
+    await interruptVoice();
+    state = state.copyWith(
+      isListening: true,
+      liveTranscript: '',
+      clearError: true,
+    );
+    await _voice.startListening(
+      onTranscript: (partial) {
+        state = state.copyWith(liveTranscript: partial);
+      },
+      onError: (_) {},
+    );
+  }
+
+  Future<void> stopPushToTalkAndExecute({String? manualFallbackText}) async {
+    await _voice.stopListening();
+    final text = (manualFallbackText ?? state.liveTranscript).trim();
+    state = state.copyWith(isListening: false);
+    if (text.isNotEmpty) {
+      await submitVoiceOrTextQuery(text, inputMode: 'voice');
+    }
+  }
+
+  Future<void> interruptVoice() async {
+    await _voice.stopSpeaking();
+    try {
+      _wsChannel?.sink.add(jsonEncode({'type': 'interrupt'}));
+    } catch (_) {}
+    state = state.copyWith(
+      isSpeaking: false,
+      isProcessing: false,
+      clearPlayingAudio: true,
+      clearLiveAck: true,
+    );
+  }
+
+  Future<void> submitVoiceOrTextQuery(
+    String query, {
+    String inputMode = 'text',
+  }) async {
+    if (query.trim().isEmpty) return;
+    _pendingVoicePrompt = query.trim();
+    state = state.copyWith(
+      isProcessing: true,
+      liveAcknowledgment: 'Analyzing across Jira, GitHub & Email...',
+      clearError: true,
+    );
+
+    final headsetConnected = state.user?.audioPrefs.headsetConnected ?? true;
+
+    try {
+      // Use REST fallback when WS not ready or for immediate deterministic response
+      final res = await _api.post('/api/voice/query', {
+        'query': query.trim(),
+        'input_mode': inputMode,
+        'headset_connected': headsetConnected,
+      });
+      _handleVoiceResult(query.trim(), res);
+      await refreshWorkspaceData();
+    } on ApiException catch (e) {
+      state = state.copyWith(
+        isProcessing: false,
+        clearLiveAck: true,
+        errorBanner: e.message,
+      );
+    }
+  }
+
+  void _handleVoiceResult(String prompt, Map<String, dynamic> msg) {
+    final brief = msg['spoken_brief'] as String? ?? '';
+    final privacyMuted = msg['privacy_muted'] as bool? ?? false;
+    final entry = VoiceCardEntry(
+      id: 'vc-${DateTime.now().millisecondsSinceEpoch}',
+      userPrompt: prompt,
+      intent: msg['intent'] as String? ?? 'memory_recall',
+      spokenBrief: brief,
+      cardType: msg['card_type'] as String? ?? 'memory',
+      privacyMuted: privacyMuted,
+      latencyMs: (msg['latency_ms'] as num?)?.toInt() ?? 120,
+      payload: Map<String, dynamic>.from((msg['payload'] as Map?) ?? {}),
+      createdAt: DateTime.now(),
+    );
+
+    state = state.copyWith(
+      isProcessing: false,
+      clearLiveAck: true,
+      voiceCards: [entry, ...state.voiceCards],
+    );
+
+    // Eyes-Free + Headset-Aware Privacy Routing (US-005)
+    if (!privacyMuted && brief.isNotEmpty) {
+      playAudioBrief(entry.id, brief);
+    }
+  }
+
+  Future<void> playAudioBrief(String id, String text) async {
+    if (state.activePlayingAudioId == id && state.isSpeaking) {
+      await _voice.stopSpeaking();
+      state = state.copyWith(isSpeaking: false, clearPlayingAudio: true);
+      return;
+    }
+    state = state.copyWith(isSpeaking: true, activePlayingAudioId: id);
+    await _voice.speak(
+      text,
+      onDone: () {
+        state = state.copyWith(isSpeaking: false, clearPlayingAudio: true);
+      },
+    );
+  }
+
+  // --- Human-in-the-Loop Actions (US-007, US-008) ---
+
+  Future<String?> approveDraft(
+    PendingActionDraft draft, {
+    bool simulateRateLimit = false,
+  }) async {
+    if (state.inFlightDraftIds.contains(draft.draftId)) return null;
+    state = state.copyWith(
+      inFlightDraftIds: {...state.inFlightDraftIds, draft.draftId},
+      clearError: true,
+    );
+    try {
+      final res = await _api.post('/api/actions/${draft.draftId}/approve', {
+        'idempotency_key': draft.idempotencyKey,
+        'simulate_rate_limit': simulateRateLimit,
+      });
+      await refreshWorkspaceData();
+      return res['message'] as String? ?? 'Executed.';
+    } on ApiException catch (e) {
+      state = state.copyWith(errorBanner: e.message);
+      await refreshWorkspaceData();
+      return null;
+    } finally {
+      final nextSet = {...state.inFlightDraftIds}..remove(draft.draftId);
+      state = state.copyWith(inFlightDraftIds: nextSet);
+    }
+  }
+
+  Future<bool> updateDraft(
+    String draftId,
+    Map<String, dynamic> payloadPatch,
+  ) async {
+    try {
+      await _api.put('/api/actions/$draftId', payloadPatch);
+      await refreshWorkspaceData();
+      return true;
+    } on ApiException catch (e) {
+      state = state.copyWith(errorBanner: e.message);
+      return false;
+    }
+  }
+
+  Future<bool> discardDraft(String draftId) async {
+    try {
+      await _api.post('/api/actions/$draftId/discard');
+      await refreshWorkspaceData();
+      return true;
+    } on ApiException catch (e) {
+      state = state.copyWith(errorBanner: e.message);
+      return false;
+    }
+  }
+
+  Future<void> undoDiscard(String draftId) async {
+    try {
+      await _api.post('/api/actions/$draftId/undo');
+      await refreshWorkspaceData();
+    } catch (_) {}
+  }
+
+  // --- Dictation / MOMs / Memory / Reports ---
+
+  Future<bool> dictateVoiceNote(
+    String transcript, {
+    String visibility = 'Team',
+  }) async {
+    state = state.copyWith(isProcessing: true, clearError: true);
+    try {
+      await _api.post('/api/notes/dictate', {
+        'transcript': transcript,
+        'project_key': 'PROJ',
+        'visibility': visibility,
+      });
+      await refreshWorkspaceData();
+      state = state.copyWith(isProcessing: false);
+      return true;
+    } on ApiException catch (e) {
+      state = state.copyWith(isProcessing: false, errorBanner: e.message);
+      return false;
+    }
+  }
+
+  Future<void> queryMemory(
+    String question, {
+    String sourceFilter = 'all',
+  }) async {
+    state = state.copyWith(isProcessing: true, clearError: true);
+    try {
+      final res = await _api.post('/api/memory/query', {
+        'question': question,
+        'source_filter': sourceFilter,
+      });
+      state = state.copyWith(
+        isProcessing: false,
+        memoryResult: MemoryQueryResultModel.fromJson(res),
+      );
+    } on ApiException catch (e) {
+      state = state.copyWith(isProcessing: false, errorBanner: e.message);
+    }
+  }
+
+  Future<void> filterTimeline({String source = 'all', String q = ''}) async {
+    try {
+      final res = await _api.get(
+        '/api/memory/timeline?source=$source&q=${Uri.encodeComponent(q)}',
+      );
+      final items = ((res['items'] as List?) ?? [])
+          .map((e) => MemoryTimelineItem.fromJson(e as Map<String, dynamic>))
+          .toList();
+      state = state.copyWith(timeline: items);
+    } catch (_) {}
+  }
+
+  Future<GeneratedReportModel?> generateReport(String audienceType) async {
+    state = state.copyWith(isProcessing: true, clearError: true);
+    try {
+      final res = await _api.post('/api/reports/generate', {
+        'sprint_id': state.activeSprintId,
+        'audience_type': audienceType,
+        'project_key': 'PROJ',
+      });
+      final report =
+          GeneratedReportModel.fromJson(res['report'] as Map<String, dynamic>);
+      await refreshWorkspaceData();
+      state = state.copyWith(isProcessing: false);
+      return report;
+    } on ApiException catch (e) {
+      state = state.copyWith(isProcessing: false, errorBanner: e.message);
+      return null;
+    }
+  }
+
+  Future<void> updateReportMarkdown(String reportId, String markdown) async {
+    try {
+      await _api.put('/api/reports/$reportId', {'markdown_content': markdown});
+      await refreshWorkspaceData();
+    } catch (_) {}
+  }
+
+  // --- Settings & Admin ---
+
+  Future<void> updateAudioPrefs(AudioPrefs prefs) async {
+    if (state.user == null) return;
+    try {
+      await _api.put('/api/settings/audio-prefs', prefs.toJson());
+      final u = state.user!;
+      state = state.copyWith(
+        user: UserProfile(
+          userId: u.userId,
+          workspaceId: u.workspaceId,
+          name: u.name,
+          title: u.title,
+          email: u.email,
+          role: u.role,
+          allowedProjects: u.allowedProjects,
+          allowedRepos: u.allowedRepos,
+          audioPrefs: prefs,
+        ),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> updateGlossary(List<String> terms) async {
+    try {
+      final res = await _api.put('/api/settings/glossary', {'terms': terms});
+      final map = res['glossary'] as Map<String, dynamic>;
+      state = state.copyWith(glossaryTerms: List<String>.from(map['terms'] ?? []));
+    } on ApiException catch (e) {
+      state = state.copyWith(errorBanner: e.message);
+    }
+  }
+
+  Future<void> loadAdminOverview() async {
+    try {
+      final res = await _api.get('/api/admin/overview');
+      final connectors = ((res['connectors'] as List?) ?? [])
+          .map((e) => ConnectorStatus.fromJson(e as Map<String, dynamic>))
+          .toList();
+      state = state.copyWith(adminOverview: res, connectors: connectors);
+    } on ApiException catch (e) {
+      state = state.copyWith(errorBanner: e.message);
+    }
+  }
+
+  Future<void> updateConnectorStatus(String id, String status) async {
+    try {
+      await _api.put('/api/admin/connectors/$id', {'status': status});
+      await loadAdminOverview();
+    } catch (_) {}
+  }
+
+  Future<void> revokeUserSso(String userId) async {
+    try {
+      await _api.post('/api/admin/users/$userId/revoke');
+      await loadAdminOverview();
+    } catch (_) {}
+  }
+
+  Future<void> restoreUserSso(String userId) async {
+    try {
+      await _api.post('/api/admin/users/$userId/restore');
+      await loadAdminOverview();
+    } catch (_) {}
+  }
+
+  Future<void> trackCitationClick(
+    String sourceType,
+    String originScreen,
+    String id,
+  ) async {
+    try {
+      await _api.post('/api/analytics/citation-click', {
+        'source_type': sourceType,
+        'origin_screen': originScreen,
+        'id': id,
+      });
+    } catch (_) {}
+  }
+}
+
+final verivoiceProvider =
+    NotifierProvider<VeriVoiceController, VeriVoiceState>(
+  VeriVoiceController.new,
+);
