@@ -205,6 +205,7 @@ export interface AnalyticsEvent {
   event_id: string;
   event_name:
     | 'auth_sso_completed'
+    | 'auth_signup_completed'
     | 'voice_session_started'
     | 'voice_barge_in_triggered'
     | 'pr_audit_completed'

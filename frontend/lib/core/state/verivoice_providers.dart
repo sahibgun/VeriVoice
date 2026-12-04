@@ -261,6 +261,47 @@ class VeriVoiceController extends Notifier<VeriVoiceState> {
     }
   }
 
+  Future<bool> signUp({
+    required String email,
+    String? name,
+    String? role,
+    String? title,
+  }) async {
+    state = state.copyWith(loading: true, clearError: true, sessionExpired: false);
+    try {
+      final res = await _api.post('/api/auth/signup', {
+        'email': email,
+        'name': ?name,
+        'role': ?role,
+        'title': ?title,
+      });
+      _api.token = res['token'] as String;
+      final user = UserProfile.fromJson(res['user'] as Map<String, dynamic>);
+      final connectors = ((res['connectors'] as List?) ?? [])
+          .map((e) => ConnectorStatus.fromJson(e as Map<String, dynamic>))
+          .toList();
+
+      state = state.copyWith(
+        loading: false,
+        user: user,
+        connectors: connectors,
+        onboardingCompleted: false,
+        activeSection: user.role == 'Admin'
+            ? AppSection.adminConsole
+            : AppSection.tasksAndAudits,
+      );
+      _connectVoiceSocket();
+      await refreshWorkspaceData();
+      return true;
+    } on ApiException catch (e) {
+      state = state.copyWith(loading: false, errorBanner: e.message);
+      return false;
+    } catch (e) {
+      state = state.copyWith(loading: false, errorBanner: e.toString());
+      return false;
+    }
+  }
+
   void completeOnboarding() {
     state = state.copyWith(onboardingCompleted: true);
   }

@@ -44,6 +44,64 @@ test('US-001: Unprovisioned SSO user is blocked with 403', async () => {
   }
 });
 
+test('Self-Service Sign Up: Personal email allows account creation and immediate login', async () => {
+  const { ctx, baseUrl } = await startTestServer();
+  try {
+    // 1. Sign up with a personal Gmail address
+    const signupRes = await fetch(`${baseUrl}/api/auth/signup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'sahibguns@gmail.com',
+        name: 'Sahibgun Singh',
+        role: 'PM',
+        title: 'Lead Product Manager',
+      }),
+    });
+    assert.equal(signupRes.status, 201);
+    const signupData = (await signupRes.json()) as {
+      token: string;
+      user: { email: string; name: string; role: string; user_id: string };
+      workspace: { workspace_id: string };
+    };
+    assert.ok(signupData.token);
+    assert.equal(signupData.user.email, 'sahibguns@gmail.com');
+    assert.equal(signupData.user.name, 'Sahibgun Singh');
+    assert.equal(signupData.user.role, 'PM');
+
+    // 2. Validate session works immediately with /api/auth/me
+    const meRes = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${signupData.token}` },
+    });
+    assert.equal(meRes.status, 200);
+    const meData = (await meRes.json()) as { user: { email: string } };
+    assert.equal(meData.user.email, 'sahibguns@gmail.com');
+
+    // 3. Duplicate signup is rejected with 409
+    const dupRes = await fetch(`${baseUrl}/api/auth/signup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'sahibguns@gmail.com',
+        name: 'Sahibgun Duplicate',
+      }),
+    });
+    assert.equal(dupRes.status, 409);
+    const dupBody = (await dupRes.json()) as { error: string };
+    assert.equal(dupBody.error, 'EMAIL_ALREADY_EXISTS');
+
+    // 4. Invalid email format is rejected with 400
+    const invalidRes = await fetch(`${baseUrl}/api/auth/signup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'not-an-email' }),
+    });
+    assert.equal(invalidRes.status, 400);
+  } finally {
+    ctx.server.close();
+  }
+});
+
 test('US-003 & FR-004: PR-to-AC Verification Engine detects Partial, Unlinked, Large Diff Truncation, and RBAC Denied', async () => {
   const { ctx, baseUrl } = await startTestServer();
   try {
