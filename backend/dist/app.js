@@ -1,4 +1,6 @@
 import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
 import cors from 'cors';
 import express from 'express';
 import { config } from './config.js';
@@ -131,21 +133,6 @@ export function createVeriVoiceApp(persistPath) {
             timestamp: new Date().toISOString(),
         });
     });
-    app.get('/', (_req, res) => {
-        res.json({
-            name: 'VeriVoice Agent Backend API',
-            status: 'online',
-            version: '1.0.0',
-            endpoints: {
-                health: '/health',
-                auth: '/api/auth/sso-login',
-                sprints: '/api/sprints/sprint-14',
-                memory: '/api/memory/query',
-                voiceWs: '/ws/voice'
-            },
-            frontendNotice: 'To use the UI dashboard, run the Flutter frontend: flutter run -d chrome'
-        });
-    });
     app.use('/api/auth', createAuthRouter(store, sessionManager, analytics));
     app.use('/api', createSprintRouter(store, sessionManager, auditEngine, analytics));
     app.use('/api/memory', createMemoryRouter(sessionManager, memoryEngine));
@@ -156,6 +143,34 @@ export function createVeriVoiceApp(persistPath) {
     app.use('/api/settings', createSettingsRouter(store, sessionManager));
     app.use('/api/admin', createAdminRouter(store, sessionManager, analytics));
     app.use('/api/voice', createVoiceRouter(sessionManager, voiceOrchestrator));
+    // Serve static Flutter Web frontend if available (e.g. Docker container / Cloud Run)
+    const publicDir = path.resolve(process.cwd(), 'public');
+    if (fs.existsSync(publicDir)) {
+        app.use(express.static(publicDir));
+        app.get('*', (req, res, next) => {
+            if (req.path.startsWith('/api') || req.path.startsWith('/ws')) {
+                return next();
+            }
+            res.sendFile(path.join(publicDir, 'index.html'));
+        });
+    }
+    else {
+        app.get('/', (_req, res) => {
+            res.json({
+                name: 'VeriVoice Agent Backend API',
+                status: 'online',
+                version: '1.0.0',
+                endpoints: {
+                    health: '/health',
+                    auth: '/api/auth/sso-login',
+                    sprints: '/api/sprints/sprint-14',
+                    memory: '/api/memory/query',
+                    voiceWs: '/ws/voice'
+                },
+                frontendNotice: 'To use the UI dashboard, run the Flutter frontend: flutter run -d chrome'
+            });
+        });
+    }
     const server = http.createServer(app);
     voiceOrchestrator.attachWebSocket(server);
     return { app, server, store, sessionManager, voiceOrchestrator };

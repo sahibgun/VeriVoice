@@ -136,16 +136,12 @@ class _VoiceHubScreenState extends ConsumerState<VoiceHubScreen> {
                       FilledButton.tonalIcon(
                         onPressed: () {
                           if (state.isListening) {
-                            final defaultQuery = state.audits.isNotEmpty
-                                ? 'Audit ${state.audits.first.jiraIssueKey}'
-                                : (state.sprints.isNotEmpty
-                                    ? 'Audit ${state.sprints.first.name}'
-                                    : 'Check sprint status');
                             notifier.stopPushToTalkAndExecute(
                               manualFallbackText: _inputCtrl.text.trim().isNotEmpty
                                   ? _inputCtrl.text.trim()
-                                  : defaultQuery,
+                                  : null,
                             );
+                            _inputCtrl.clear();
                           } else {
                             notifier.startPushToTalk();
                           }
@@ -163,7 +159,7 @@ class _VoiceHubScreenState extends ConsumerState<VoiceHubScreen> {
                           size: 18,
                         ),
                         label: Text(
-                          state.isListening ? 'Release to Run' : 'Push-to-Talk',
+                          state.isListening ? 'Listening (Tap to Send)' : 'Voice Mic',
                         ),
                       ),
                       if (state.isSpeaking || state.isProcessing) ...[

@@ -41,8 +41,13 @@ class _VeriVoiceShellState extends ConsumerState<VeriVoiceShell> {
             openSilentTextDialog(context, ref),
         const SingleActivator(LogicalKeyboardKey.keyK, control: true): () =>
             openSilentTextDialog(context, ref),
-        const SingleActivator(LogicalKeyboardKey.space, alt: true): () =>
-            openSilentTextDialog(context, ref),
+        const SingleActivator(LogicalKeyboardKey.space, alt: true): () {
+          if (state.isListening) {
+            notifier.stopPushToTalkAndExecute();
+          } else {
+            notifier.startPushToTalk();
+          }
+        },
       },
       child: Focus(
         autofocus: true,

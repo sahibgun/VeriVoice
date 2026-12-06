@@ -204,18 +204,19 @@ class _VoiceConsoleBarState extends ConsumerState<VoiceConsoleBar> {
                 child: InkWell(
                   borderRadius: BorderRadius.circular(999),
                   onTap: () {
+                    // Barge-in: if currently speaking, interrupt playback immediately and start listening
+                    if (state.isSpeaking) {
+                      notifier.interruptVoice();
+                      notifier.startPushToTalk();
+                      return;
+                    }
+
                     if (state.isListening) {
-                      final defaultQuery = state.audits.isNotEmpty
-                          ? 'Audit ${state.audits.first.jiraIssueKey}'
-                          : (state.sprints.isNotEmpty
-                              ? 'Audit ${state.sprints.first.name}'
-                              : 'Check sprint status');
                       final txt = _fallbackCtrl.text.trim().isNotEmpty
                           ? _fallbackCtrl.text.trim()
-                          : defaultQuery;
+                          : null;
                       _fallbackCtrl.clear();
-                      notifier.stopPushToTalkAndExecute(
-                          manualFallbackText: txt);
+                      notifier.stopPushToTalkAndExecute(manualFallbackText: txt);
                     } else {
                       notifier.startPushToTalk();
                     }

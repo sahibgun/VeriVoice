@@ -23,12 +23,23 @@ class VeriVoiceApiClient {
   String? token;
 
   VeriVoiceApiClient({
-    this.baseUrl = const String.fromEnvironment(
-      'VERIVOICE_API_URL',
-      defaultValue: 'http://localhost:8080',
-    ),
+    String? baseUrl,
     http.Client? httpClient,
-  }) : _http = httpClient ?? http.Client();
+  })  : baseUrl = baseUrl ?? _resolveDefaultBaseUrl(),
+        _http = httpClient ?? http.Client();
+
+  static String _resolveDefaultBaseUrl() {
+    const envUrl = String.fromEnvironment('VERIVOICE_API_URL');
+    if (envUrl.isNotEmpty) return envUrl;
+    // In browser production deployments, automatically use the current origin
+    try {
+      final loc = Uri.base;
+      if (loc.scheme.startsWith('http')) {
+        return loc.origin;
+      }
+    } catch (_) {}
+    return 'http://localhost:8080';
+  }
 
   String get wsBaseUrl {
     if (baseUrl.startsWith('https://')) {

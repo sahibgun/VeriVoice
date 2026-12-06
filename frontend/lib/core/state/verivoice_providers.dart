@@ -529,17 +529,41 @@ class VeriVoiceController extends Notifier<VeriVoiceState> {
     if (state.isSpeaking) {
       await interruptVoice();
     }
+
     state = state.copyWith(
       isListening: true,
       liveTranscript: '',
       clearError: true,
     );
-    await _voice.startListening(
-      onTranscript: (partial) {
-        state = state.copyWith(liveTranscript: partial);
+
+    final ok = await _voice.startListening(
+      onListeningStarted: () {
+        state = state.copyWith(isListening: true);
       },
-      onError: (_) {},
+      onTranscript: (liveText, isFinal) {
+        state = state.copyWith(liveTranscript: liveText);
+      },
+      onFinalTranscript: (finalText) {
+        // Automatically submit final speech transcript to Grounded Knowledge Base
+        state = state.copyWith(isListening: false);
+        if (finalText.trim().isNotEmpty) {
+          submitVoiceOrTextQuery(finalText.trim(), inputMode: 'voice');
+        }
+      },
+      onError: (errMsg) {
+        state = state.copyWith(
+          isListening: false,
+          errorBanner: errMsg,
+        );
+      },
+      onListeningEnded: () {
+        state = state.copyWith(isListening: false);
+      },
     );
+
+    if (!ok && state.isListening) {
+      state = state.copyWith(isListening: false);
+    }
   }
 
   Future<void> stopPushToTalkAndExecute({String? manualFallbackText}) async {
