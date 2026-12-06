@@ -83,14 +83,26 @@ export function createVeriVoiceApp(persistPath) {
     }
     if (githubConnector.isLiveConfigured()) {
         const ghConn = store.db.connectors.find((c) => c.id === 'github');
+        const defaultRepo = githubConnector.getConfig()?.defaultRepo || config.githubRepo;
         if (ghConn) {
             if (ghConn.status === 'Disconnected') {
                 ghConn.status = 'Connected';
             }
             ghConn.config = {
-                repo_full_name: githubConnector.getConfig()?.defaultRepo || config.githubRepo,
+                repo_full_name: defaultRepo,
                 has_token: true,
+                indexed_prs_count: store.db.prs.filter((p) => p.repo_full_name === defaultRepo).length,
+                indexed_files_count: (store.db.repoFiles || []).filter((f) => f.repo_full_name === defaultRepo).length,
             };
+        }
+        // Auto-sync PRs and repo files in background on launch if repo is configured
+        if (defaultRepo) {
+            Promise.all([
+                githubConnector.syncPullRequests(defaultRepo).catch((e) => console.warn('[Startup] Background GitHub PR sync failed:', e.message)),
+                githubConnector.syncRepositoryFiles(defaultRepo).catch((e) => console.warn('[Startup] Background GitHub repo file sync failed:', e.message)),
+            ]).catch((err) => {
+                console.warn('[Startup] Background GitHub sync error:', err.message);
+            });
         }
     }
     if (gmailConnector.isLiveConfigured()) {

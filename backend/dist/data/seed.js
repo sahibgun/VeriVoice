@@ -48,6 +48,7 @@ export function createSeedDatabase() {
     };
     const stories = [];
     const prs = [];
+    const repoFiles = [];
     const emails = [];
     const audits = [];
     const moms = [];
@@ -63,6 +64,7 @@ export function createSeedDatabase() {
         glossary,
         stories,
         prs,
+        repoFiles,
         emails,
         audits,
         moms,

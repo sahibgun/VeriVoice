@@ -44,6 +44,14 @@ export interface IGitHubConnector {
     title: string;
     webUrl: string;
   }>>;
+  syncRepositoryFiles?(repoFullName: string, options?: { branch?: string; maxFiles?: number }): Promise<{
+    ok: boolean;
+    syncedCount: number;
+    skippedCount: number;
+    deletedCount: number;
+    branch: string;
+    repoFullName: string;
+  }>;
 }
 
 export interface IEmailConnector {

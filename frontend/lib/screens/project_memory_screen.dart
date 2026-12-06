@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../core/state/verivoice_providers.dart';
 import '../core/theme/verivoice_theme.dart';
 import '../widgets/citation_chip.dart';
@@ -190,81 +191,116 @@ class _ProjectMemoryScreenState extends ConsumerState<ProjectMemoryScreen> {
           ),
           const SizedBox(height: 10),
           for (final item in state.timeline)
-            Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: VeriVoiceColors.surfaceLowest,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: VeriVoiceColors.outlineVariant.withValues(alpha: 0.45),
+            InkWell(
+              onTap: item.url.isNotEmpty && item.url.startsWith('http')
+                  ? () async {
+                      final uri = Uri.tryParse(item.url);
+                      if (uri != null) {
+                        await launchUrl(uri, mode: LaunchMode.externalApplication);
+                      }
+                    }
+                  : null,
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: VeriVoiceColors.surfaceLowest,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: VeriVoiceColors.outlineVariant.withValues(alpha: 0.45),
+                  ),
                 ),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: VeriVoiceColors.surfaceContainer,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      item.sourceType.toUpperCase(),
-                      style: monoCodeStyle.copyWith(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: VeriVoiceColors.primaryContainer,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: VeriVoiceColors.surfaceContainer,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        item.sourceType.toUpperCase(),
+                        style: monoCodeStyle.copyWith(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: VeriVoiceColors.primaryContainer,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                item.title,
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  item.title,
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
-                            ),
-                            Text(
-                              item.timestamp.length >= 10
-                                  ? item.timestamp.substring(0, 10)
-                                  : item.timestamp,
-                              style: monoCodeStyle.copyWith(
-                                fontSize: 11,
-                                color: VeriVoiceColors.outline,
+                              Text(
+                                item.timestamp.length >= 10
+                                    ? item.timestamp.substring(0, 10)
+                                    : item.timestamp,
+                                style: monoCodeStyle.copyWith(
+                                  fontSize: 11,
+                                  color: VeriVoiceColors.outline,
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          item.summary,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: VeriVoiceColors.onSurfaceVariant,
+                            ],
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Source: ${item.id} • ${item.authorOrSender}',
-                          style: const TextStyle(
-                              fontSize: 11, color: VeriVoiceColors.outline),
-                        ),
-                      ],
+                          const SizedBox(height: 4),
+                          Text(
+                            item.summary,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: VeriVoiceColors.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Source: ${item.id} • ${item.authorOrSender}',
+                                style: const TextStyle(
+                                    fontSize: 11, color: VeriVoiceColors.outline),
+                              ),
+                              if (item.url.isNotEmpty && item.url.startsWith('http'))
+                                Row(
+                                  children: [
+                                    Text(
+                                      'Open in GitHub',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: VeriVoiceColors.primaryContainer,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Icon(
+                                      Icons.open_in_new,
+                                      size: 12,
+                                      color: VeriVoiceColors.primaryContainer,
+                                    ),
+                                  ],
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
         ],

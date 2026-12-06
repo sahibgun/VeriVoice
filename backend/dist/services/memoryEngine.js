@@ -70,6 +70,22 @@ export class MemoryEngine {
                 author_or_sender: pr.author,
             });
         }
+        // 2b. Indexed GitHub Repository Source Files within RBAC
+        const repoFiles = this.store.db.repoFiles || [];
+        for (const file of repoFiles) {
+            if (!canAccessGitHubRepo(user, file.repo_full_name))
+                continue;
+            items.push({
+                id: `file:${file.path}`,
+                source_type: 'github',
+                title: `Repo File: ${file.path}`,
+                summary: `${file.repo_full_name} (${file.branch}) • ${file.size} bytes • ${file.chunks.length} chunks indexed`,
+                timestamp: file.updated_at,
+                project_key: 'PROJ',
+                url: file.github_url,
+                author_or_sender: file.repo_full_name,
+            });
+        }
         // 3. Emails strictly within RBAC (including label-synced Gmail)
         for (const email of this.store.db.emails) {
             if (!canAccessEmail(user, email))

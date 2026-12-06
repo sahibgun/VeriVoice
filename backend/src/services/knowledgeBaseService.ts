@@ -3,7 +3,7 @@ import { User, JiraStoryRecord, GitHubPrRecord, EmailThreadRecord } from '../typ
 
 export interface KBRecord {
   id: string;
-  sourceType: 'jira' | 'github' | 'email' | 'mom' | 'doc';
+  sourceType: 'jira' | 'github' | 'github_file' | 'email' | 'mom' | 'doc';
   title: string;
   summary: string;
   content: string;
@@ -191,6 +191,87 @@ export class KnowledgeBaseService {
             updatedAt: pr.updated_at,
             metadata: { score, repo: pr.repo_full_name, prNumber: pr.pr_number },
           });
+        }
+      }
+
+      // 2b. Index and score Synced GitHub Repository Source Files & Architecture
+      const repoFiles = this.store.db.repoFiles || [];
+      if (repoFiles.length > 0) {
+        // Check if query is asking for repository structure / file tree / architecture
+        const isStructureQuery =
+          lowerQuery.includes('file tree') ||
+          lowerQuery.includes('repo structure') ||
+          lowerQuery.includes('codebase structure') ||
+          lowerQuery.includes('directory structure') ||
+          lowerQuery.includes('project files') ||
+          lowerQuery.includes('list of files') ||
+          lowerQuery.includes('architecture');
+
+        if (isStructureQuery) {
+          const fileTreeList = repoFiles.map((f) => `- ${f.path} (${f.size} bytes)`).join('\n');
+          const sampleRepo = repoFiles[0]?.repo_full_name || 'Repository';
+          const sampleBranch = repoFiles[0]?.branch || 'main';
+          records.push({
+            id: 'github-repo-structure',
+            sourceType: 'github_file',
+            key: 'Repository Structure',
+            title: `Repository Structure: ${sampleRepo} (${sampleBranch})`,
+            summary: `Total indexed files: ${repoFiles.length} in ${sampleRepo}`,
+            content: `Repository Structure Overview (${sampleRepo} @ ${sampleBranch}):\nTotal Files Indexed: ${repoFiles.length}\n\nFile Tree:\n${fileTreeList.slice(0, 8000)}`,
+            url: `https://github.com/${sampleRepo}/tree/${sampleBranch}`,
+            updatedAt: repoFiles[0]?.updated_at || new Date().toISOString(),
+            metadata: { score: 95, repo: sampleRepo, branch: sampleBranch, totalFiles: repoFiles.length },
+          });
+        }
+
+        for (const file of repoFiles) {
+          const pathSegments = file.path.toLowerCase().split(/[/.]/);
+          const fullText = `${file.path} ${file.repo_full_name} ${file.branch} ${file.content.slice(0, 2000)}`;
+
+          let score = 0;
+          // Direct file path match
+          if (lowerQuery.includes(file.path.toLowerCase())) {
+            score += 80;
+          }
+          for (const seg of pathSegments) {
+            if (seg.length > 2 && lowerQuery.includes(seg)) {
+              score += 15;
+            }
+          }
+          for (const tok of queryTokens) {
+            if (file.path.toLowerCase().includes(tok)) score += 10;
+            if (file.content.toLowerCase().includes(tok)) score += 3;
+          }
+
+          if (score > 0) {
+            // Find most relevant chunk or default to top
+            let bestChunk = file.chunks[0] || file.content.slice(0, 1500);
+            for (const ch of file.chunks) {
+              if (queryTokens.some((tok) => ch.toLowerCase().includes(tok))) {
+                bestChunk = ch;
+                break;
+              }
+            }
+
+            records.push({
+              id: `github-file-${file.path}`,
+              sourceType: 'github_file',
+              key: file.path,
+              title: `File: ${file.path}`,
+              summary: `Repo: ${file.repo_full_name} | Branch: ${file.branch} | Size: ${file.size} bytes`,
+              content: `Repository File: ${file.path}\nRepository: ${file.repo_full_name} (${file.branch})\nURL: ${file.github_url}\n\n${bestChunk}`,
+              url: file.github_url,
+              updatedAt: file.updated_at,
+              metadata: {
+                score,
+                repo: file.repo_full_name,
+                branch: file.branch,
+                path: file.path,
+                sha: file.sha,
+                size: file.size,
+              },
+            });
+          }
         }
       }
     }

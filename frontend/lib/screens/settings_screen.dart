@@ -242,6 +242,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               orElse: () => null,
                             );
                         final isConn = gh?.status == 'Connected' || gh?.status == 'Synced';
+                        final prCount = gh?.config?.indexedPrsCount ?? gh?.indexedCount ?? 0;
+                        final fileCount = gh?.config?.indexedFilesCount ?? 0;
+                        final countLabel = fileCount > 0 ? '$prCount PRs • $fileCount Files' : '$prCount PRs';
                         return Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
@@ -251,7 +254,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
-                            isConn ? 'Connected (${gh?.indexedCount ?? 0} PRs)' : 'Disconnected',
+                            isConn ? 'Connected ($countLabel)' : 'Disconnected',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
@@ -264,7 +267,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                   const SizedBox(height: 6),
                   const Text(
-                    'Connect your GitHub repository to pull live Pull Requests, commit diffs, and review comments for real-time PR-to-AC audits.',
+                    'Connect your GitHub repository to pull live Pull Requests, commit diffs, review comments, and codebase repository files for real-time grounded voice query and AC audits.',
                     style: TextStyle(fontSize: 12.5, color: VeriVoiceColors.onSurfaceVariant),
                   ),
                   const SizedBox(height: 14),
@@ -297,23 +300,47 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             );
                         final isConn = gh?.status == 'Connected' || gh?.status == 'Synced';
                         if (!isConn) return const SizedBox.shrink();
-                        return OutlinedButton.icon(
-                          onPressed: () async {
-                            final res = await notifier.syncGitHubRepo();
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(res['message'] ?? 'Sync complete'),
-                                  backgroundColor: res['ok'] == true ? const Color(0xFF10B981) : Colors.red,
-                                ),
-                              );
-                            }
-                          },
-                          icon: const Icon(Icons.sync, size: 16),
-                          label: const Text('Sync PRs Now'),
-                          style: OutlinedButton.styleFrom(
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          ),
+                        return Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: () async {
+                                final res = await notifier.syncGitHubRepo();
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(res['message'] ?? 'Sync complete'),
+                                      backgroundColor: res['ok'] == true ? const Color(0xFF10B981) : Colors.red,
+                                    ),
+                                  );
+                                }
+                              },
+                              icon: const Icon(Icons.sync, size: 16),
+                              label: const Text('Sync PRs & Files'),
+                              style: OutlinedButton.styleFrom(
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            OutlinedButton.icon(
+                              onPressed: () async {
+                                final res = await notifier.syncGitHubFiles();
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(res['message'] ?? 'Files synced'),
+                                      backgroundColor: res['ok'] == true ? const Color(0xFF10B981) : Colors.red,
+                                    ),
+                                  );
+                                }
+                              },
+                              icon: const Icon(Icons.folder_copy_outlined, size: 16),
+                              label: const Text('Sync Repo Code'),
+                              style: OutlinedButton.styleFrom(
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              ),
+                            ),
+                          ],
                         );
                       }),
                     ],

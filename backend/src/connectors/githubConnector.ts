@@ -1,11 +1,12 @@
 import { IGitHubConnector } from './types.js';
 import { VeriVoiceStore } from '../data/store.js';
-import { GitHubPrRecord } from '../types/models.js';
+import { GitHubPrRecord, GitHubRepoFileRecord } from '../types/models.js';
 
 export interface GitHubConfig {
   token?: string;
   apiBaseUrl?: string;
   defaultRepo?: string;
+  defaultBranch?: string;
 }
 
 export class GitHubConnector implements IGitHubConnector {
@@ -378,5 +379,336 @@ export class GitHubConnector implements IGitHubConnector {
       title: p.title,
       webUrl: `https://github.com/${p.repo_full_name}/pull/${p.pr_number}`,
     }));
+  }
+
+  // --- Repository Files Sync (Git Trees API + Smart Filtering + SHA Diff) ---
+
+  public static isIgnoredPath(filePath: string): boolean {
+    const normalized = filePath.replace(/\\/g, '/');
+    const segments = normalized.split('/');
+
+    // 1. Ignore directories
+    const ignoredDirs = new Set([
+      'node_modules',
+      '.git',
+      'build',
+      'dist',
+      '.dart_tool',
+      '.next',
+      'vendor',
+      'coverage',
+      '__pycache__',
+      '.venv',
+      'venv',
+      '.gradle',
+      '.idea',
+      '.vscode',
+    ]);
+    for (const part of segments.slice(0, -1)) {
+      if (ignoredDirs.has(part.toLowerCase())) return true;
+    }
+
+    const filename = segments[segments.length - 1].toLowerCase();
+
+    // 2. Ignore lockfiles & minified bundles
+    const ignoredFiles = new Set([
+      'package-lock.json',
+      'yarn.lock',
+      'pnpm-lock.yaml',
+      'pubspec.lock',
+      'composer.lock',
+      'gemfile.lock',
+      'cargo.lock',
+      'poetry.lock',
+    ]);
+    if (ignoredFiles.has(filename)) return true;
+
+    if (
+      filename.endsWith('.min.js') ||
+      filename.endsWith('.min.css') ||
+      filename.endsWith('.map') ||
+      filename.endsWith('.bundle.js')
+    ) {
+      return true;
+    }
+
+    // 3. Ignore binary assets & media
+    const binaryExts = [
+      '.png', '.jpg', '.jpeg', '.gif', '.svg', '.ico', '.webp', '.bmp', '.tiff',
+      '.mp4', '.mp3', '.wav', '.ogg', '.mov', '.avi',
+      '.woff', '.woff2', '.ttf', '.eot', '.otf',
+      '.zip', '.tar', '.gz', '.tgz', '.rar', '.7z',
+      '.pdf', '.exe', '.dll', '.so', '.dylib', '.bin', '.iso', '.dmg',
+      '.jar', '.war', '.class', '.pyc',
+    ];
+    for (const ext of binaryExts) {
+      if (filename.endsWith(ext)) return true;
+    }
+
+    return false;
+  }
+
+  public static chunkFileContent(filePath: string, content: string, chunkSize = 1800, overlap = 200): string[] {
+    if (!content || !content.trim()) return [];
+    if (content.length <= chunkSize) {
+      return [`File: ${filePath}\n\n${content}`];
+    }
+
+    const chunks: string[] = [];
+    const lines = content.split('\n');
+    let currentChunk = `File: ${filePath}\n\n`;
+
+    for (const line of lines) {
+      if (currentChunk.length + line.length + 1 > chunkSize) {
+        chunks.push(currentChunk.trim());
+        // Start next chunk with file header and overlap if possible
+        const overlapText = currentChunk.slice(-overlap);
+        currentChunk = `File: ${filePath} (continued)\n...${overlapText}\n${line}\n`;
+      } else {
+        currentChunk += line + '\n';
+      }
+    }
+
+    if (currentChunk.trim().length > 0) {
+      chunks.push(currentChunk.trim());
+    }
+
+    return chunks;
+  }
+
+  public async syncRepositoryFiles(repoFullName: string, options?: { branch?: string; maxFiles?: number }): Promise<{
+    ok: boolean;
+    syncedCount: number;
+    skippedCount: number;
+    deletedCount: number;
+    branch: string;
+    repoFullName: string;
+    message?: string;
+  }> {
+    const targetRepo = repoFullName.trim();
+    if (!targetRepo) {
+      throw new Error('Repository name is required for repo file sync.');
+    }
+
+    if (!this.isLiveConfigured()) {
+      // Sandbox fallback
+      const existing = (this.store.db.repoFiles || []).filter((f) => f.repo_full_name === targetRepo);
+      return {
+        ok: true,
+        syncedCount: existing.length,
+        skippedCount: 0,
+        deletedCount: 0,
+        branch: 'main',
+        repoFullName: targetRepo,
+        message: 'Sandbox mode active. Preserved existing cached repo files.',
+      };
+    }
+
+    const base = this.config?.apiBaseUrl || 'https://api.github.com';
+    const headers = this.getHeaders();
+
+    // 1. Determine branch (user-specified -> config default -> repo default_branch -> 'main')
+    let resolvedBranch = options?.branch?.trim() || this.config?.defaultBranch?.trim();
+    if (!resolvedBranch) {
+      try {
+        const repoRes = await fetch(`${base}/repos/${targetRepo}`, { headers });
+        if (repoRes.ok) {
+          const repoData = (await repoRes.json()) as any;
+          resolvedBranch = repoData.default_branch || 'main';
+        } else {
+          resolvedBranch = 'main';
+        }
+      } catch {
+        resolvedBranch = 'main';
+      }
+    }
+    const branch = resolvedBranch || 'main';
+
+    // 2. Fetch full repository tree recursively in one call
+    const treeRes = await fetch(`${base}/repos/${targetRepo}/git/trees/${encodeURIComponent(branch)}?recursive=1`, {
+      headers,
+    });
+
+    if (!treeRes.ok) {
+      throw new Error(`Failed to fetch Git tree for ${targetRepo}@${branch}: HTTP ${treeRes.status} ${treeRes.statusText}`);
+    }
+
+    const treeJson = (await treeRes.json()) as {
+      sha: string;
+      url: string;
+      tree: Array<{
+        path: string;
+        mode: string;
+        type: 'blob' | 'tree' | 'commit';
+        sha: string;
+        size?: number;
+        url: string;
+      }>;
+      truncated?: boolean;
+    };
+
+    if (!Array.isArray(treeJson.tree)) {
+      throw new Error(`Invalid Git tree response for ${targetRepo}@${branch}`);
+    }
+
+    // 3. Smart file filtering & Size guardrails (max 200 KB = 204,800 bytes)
+    const validBlobs = treeJson.tree.filter((entry) => {
+      if (entry.type !== 'blob') return false;
+      if (typeof entry.size === 'number' && entry.size > 204800) return false;
+      if (GitHubConnector.isIgnoredPath(entry.path)) return false;
+      return true;
+    });
+
+    // Limit maximum files to index per sync to prevent rate limit exhaustion (default 150)
+    const maxFiles = options?.maxFiles || 150;
+    const filesToConsider = validBlobs.slice(0, maxFiles);
+
+    // 4. SHA-based differential sync
+    if (!this.store.db.repoFiles) {
+      this.store.db.repoFiles = [];
+    }
+
+    const existingFiles = this.store.db.repoFiles.filter((f) => f.repo_full_name === targetRepo);
+    const existingMap = new Map<string, GitHubRepoFileRecord>();
+    for (const f of existingFiles) {
+      existingMap.set(f.path, f);
+    }
+
+    const incomingPaths = new Set(filesToConsider.map((f) => f.path));
+
+    // Files deleted from the repo
+    const deletedPaths: string[] = [];
+    for (const existingPath of existingMap.keys()) {
+      if (!incomingPaths.has(existingPath)) {
+        deletedPaths.push(existingPath);
+      }
+    }
+
+    // Identify files that need content download (new or changed SHA)
+    const filesToFetch: typeof filesToConsider = [];
+    let skippedCount = 0;
+
+    for (const entry of filesToConsider) {
+      const stored = existingMap.get(entry.path);
+      if (stored && stored.sha === entry.sha && stored.content) {
+        skippedCount++;
+      } else {
+        filesToFetch.push(entry);
+      }
+    }
+
+    // 5. Download content with concurrency pool (max 5 parallel requests)
+    const concurrency = 5;
+    const fetchedRecords: GitHubRepoFileRecord[] = [];
+    const nowIso = new Date().toISOString();
+
+    for (let i = 0; i < filesToFetch.length; i += concurrency) {
+      const batch = filesToFetch.slice(i, i + concurrency);
+      const batchResults = await Promise.all(
+        batch.map(async (entry) => {
+          try {
+            // Fetch blob by SHA
+            const blobRes = await fetch(`${base}/repos/${targetRepo}/git/blobs/${entry.sha}`, {
+              headers,
+            });
+
+            if (!blobRes.ok) {
+              console.warn(`[GitHubConnector] Blob fetch failed for ${entry.path}: HTTP ${blobRes.status}`);
+              return null;
+            }
+
+            const blobData = (await blobRes.json()) as {
+              sha: string;
+              size: number;
+              content: string;
+              encoding: string;
+            };
+
+            let textContent = '';
+            if (blobData.encoding === 'base64') {
+              try {
+                textContent = Buffer.from(blobData.content.replace(/\n/g, ''), 'base64').toString('utf-8');
+              } catch {
+                textContent = '';
+              }
+            } else {
+              textContent = blobData.content || '';
+            }
+
+            // Chunk content
+            const chunks = GitHubConnector.chunkFileContent(entry.path, textContent);
+            const githubUrl = `https://github.com/${targetRepo}/blob/${branch}/${entry.path}`;
+
+            const record: GitHubRepoFileRecord = {
+              repo_full_name: targetRepo,
+              branch,
+              path: entry.path,
+              sha: entry.sha,
+              size: blobData.size || entry.size || textContent.length,
+              content: textContent,
+              chunks,
+              github_url: githubUrl,
+              updated_at: nowIso,
+            };
+
+            return record;
+          } catch (fetchErr: any) {
+            console.error(`[GitHubConnector] Error processing ${entry.path}:`, fetchErr.message);
+            return null;
+          }
+        }),
+      );
+
+      for (const rec of batchResults) {
+        if (rec) fetchedRecords.push(rec);
+      }
+    }
+
+    // 6. Update database store (preserve unchanged, add fetched, purge deleted)
+    const updatedFileList: GitHubRepoFileRecord[] = [];
+
+    // Keep unchanged existing records that were not deleted
+    for (const existing of existingFiles) {
+      if (!deletedPaths.includes(existing.path) && !fetchedRecords.some((f) => f.path === existing.path)) {
+        updatedFileList.push(existing);
+      }
+    }
+
+    // Add freshly fetched / updated records
+    updatedFileList.push(...fetchedRecords);
+
+    // Replace repo files in store
+    this.store.db.repoFiles = [
+      ...this.store.db.repoFiles.filter((f) => f.repo_full_name !== targetRepo),
+      ...updatedFileList,
+    ];
+
+    // Update connector status
+    const ghConn = this.store.db.connectors.find((c) => c.id === 'github');
+    const prCount = this.store.db.prs.filter((p) => p.repo_full_name === targetRepo).length;
+    const fileCount = updatedFileList.length;
+
+    if (ghConn) {
+      ghConn.status = 'Synced';
+      ghConn.last_sync_at = nowIso;
+      ghConn.indexed_count = prCount + fileCount;
+      if (!ghConn.config) ghConn.config = {};
+      ghConn.config.repo_full_name = targetRepo;
+      ghConn.config.indexed_prs_count = prCount;
+      ghConn.config.indexed_files_count = fileCount;
+      ghConn.config.selected_branch = branch;
+    }
+
+    this.store.save();
+
+    return {
+      ok: true,
+      syncedCount: fetchedRecords.length,
+      skippedCount,
+      deletedCount: deletedPaths.length,
+      branch,
+      repoFullName: targetRepo,
+      message: `Indexed ${fetchedRecords.length} new/updated files (${skippedCount} unchanged, ${deletedPaths.length} deleted). Total indexed files: ${fileCount}.`,
+    };
   }
 }

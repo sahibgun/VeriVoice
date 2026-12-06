@@ -293,10 +293,18 @@ export function createConnectorsRouter(
 
       const syncResult = await githubConnector.syncPullRequests(targetRepo);
 
+      // Auto-sync repository files alongside PRs if configured
+      let repoFilesResult = null;
+      try {
+        repoFilesResult = await githubConnector.syncRepositoryFiles(targetRepo);
+      } catch (fileErr: any) {
+        console.warn(`[GitHubRoutes] Repo files sync warning:`, fileErr.message);
+      }
+
       analytics.recordAuditLog({
         user: req.currentUser!,
         category: 'Query',
-        summary: `Synced ${syncResult.syncedCount} PRs from ${targetRepo} (${syncResult.linkedCount} linked to Jira)`,
+        summary: `Synced ${syncResult.syncedCount} PRs and ${repoFilesResult?.syncedCount ?? 0} repo files from ${targetRepo}`,
         sourcesAccessed: ['github'],
         rbacStatus: 'Allowed',
         tokenCostEstimate: 0,
@@ -304,15 +312,55 @@ export function createConnectorsRouter(
 
       res.json({
         ok: true,
-        message: `Synced ${syncResult.syncedCount} pull requests from ${targetRepo} (${syncResult.linkedCount} auto-linked to Jira).`,
+        message: `Synced ${syncResult.syncedCount} pull requests and ${repoFilesResult ? `${repoFilesResult.syncedCount} new/updated repository files` : 'cached files'} from ${targetRepo}.`,
         syncedCount: syncResult.syncedCount,
         linkedCount: syncResult.linkedCount,
         repoFullName: targetRepo,
+        repoFilesResult,
         connector: store.db.connectors.find((c) => c.id === 'github'),
         prs: store.db.prs.filter((p) => p.repo_full_name === targetRepo),
+        repoFiles: (store.db.repoFiles || []).filter((f) => f.repo_full_name === targetRepo),
       });
     } catch (err: any) {
       res.status(500).json({ error: 'SYNC_FAILED', message: err.message || 'Error syncing GitHub repository' });
+    }
+  });
+
+  // POST /api/connectors/github/sync-files - dedicated endpoint to sync repository files
+  router.post('/github/sync-files', auth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const { repoFullName, branch, maxFiles } = req.body as {
+        repoFullName?: string;
+        branch?: string;
+        maxFiles?: number;
+      };
+      const targetRepo = repoFullName?.trim() || githubConnector.getConfig()?.defaultRepo;
+
+      if (!targetRepo) {
+        res.status(400).json({ error: 'Repository name (e.g. owner/repo) is required for file sync.' });
+        return;
+      }
+
+      const syncResult = await githubConnector.syncRepositoryFiles(targetRepo, { branch, maxFiles });
+
+      analytics.recordAuditLog({
+        user: req.currentUser!,
+        category: 'Query',
+        summary: `Indexed ${syncResult.syncedCount} source files (${syncResult.skippedCount} unchanged) from ${targetRepo}@${syncResult.branch}`,
+        sourcesAccessed: ['github'],
+        rbacStatus: 'Allowed',
+        tokenCostEstimate: 0,
+      });
+
+      res.json({
+        ok: true,
+        message: syncResult.message,
+        result: syncResult,
+        connector: store.db.connectors.find((c) => c.id === 'github'),
+        filesCount: (store.db.repoFiles || []).filter((f) => f.repo_full_name === targetRepo).length,
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: 'SYNC_FILES_FAILED', message: err.message || 'Error syncing repository files' });
     }
   });
 

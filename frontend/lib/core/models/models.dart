@@ -124,6 +124,9 @@ class ConnectorConfig {
   final List<String> selectedLabelIds;
   final List<String> selectedLabelNames;
   final String? userEmail;
+  final int? indexedPrsCount;
+  final int? indexedFilesCount;
+  final String? selectedBranch;
 
   const ConnectorConfig({
     this.host,
@@ -135,6 +138,9 @@ class ConnectorConfig {
     this.selectedLabelIds = const [],
     this.selectedLabelNames = const [],
     this.userEmail,
+    this.indexedPrsCount,
+    this.indexedFilesCount,
+    this.selectedBranch,
   });
 
   factory ConnectorConfig.fromJson(Map<String, dynamic> json) =>
@@ -148,6 +154,9 @@ class ConnectorConfig {
         selectedLabelIds: List<String>.from(json['selected_label_ids'] ?? []),
         selectedLabelNames: List<String>.from(json['selected_label_names'] ?? []),
         userEmail: json['user_email'] as String?,
+        indexedPrsCount: json['indexed_prs_count'] as int?,
+        indexedFilesCount: json['indexed_files_count'] as int?,
+        selectedBranch: json['selected_branch'] as String?,
       );
 }
 

@@ -4,6 +4,7 @@ import {
   EmailThreadRecord,
   GeneratedReport,
   GitHubPrRecord,
+  GitHubRepoFileRecord,
   JiraStoryRecord,
   PendingActionDraft,
   ProjectGlossary,
@@ -23,6 +24,7 @@ export interface VeriVoiceDatabase {
   glossary: ProjectGlossary;
   stories: JiraStoryRecord[];
   prs: GitHubPrRecord[];
+  repoFiles?: GitHubRepoFileRecord[];
   emails: EmailThreadRecord[];
   audits: VerificationAudit[];
   moms: VoiceNoteMOM[];
@@ -88,6 +90,7 @@ export function createSeedDatabase(): VeriVoiceDatabase {
 
   const stories: JiraStoryRecord[] = [];
   const prs: GitHubPrRecord[] = [];
+  const repoFiles: GitHubRepoFileRecord[] = [];
   const emails: EmailThreadRecord[] = [];
   const audits: VerificationAudit[] = [];
   const moms: VoiceNoteMOM[] = [];
@@ -104,6 +107,7 @@ export function createSeedDatabase(): VeriVoiceDatabase {
     glossary,
     stories,
     prs,
+    repoFiles,
     emails,
     audits,
     moms,

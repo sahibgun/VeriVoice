@@ -25,6 +25,9 @@ export class VeriVoiceStore {
             try {
                 const raw = fs.readFileSync(this.persistPath, 'utf-8');
                 this.db = JSON.parse(raw);
+                if (!this.db.repoFiles) {
+                    this.db.repoFiles = [];
+                }
                 return;
             }
             catch {

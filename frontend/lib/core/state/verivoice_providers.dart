@@ -1013,6 +1013,26 @@ class VeriVoiceController extends Notifier<VeriVoiceState> {
     }
   }
 
+  Future<Map<String, dynamic>> syncGitHubFiles([String? repoFullName, String? branch]) async {
+    state = state.copyWith(isProcessing: true, clearError: true);
+    try {
+      final res = await _api.post('/api/connectors/github/sync-files', {
+        if (repoFullName != null) 'repoFullName': repoFullName,
+        if (branch != null) 'branch': branch,
+      });
+      await refreshWorkspaceData();
+      await fetchConnectors();
+      state = state.copyWith(isProcessing: false);
+      return {'ok': true, 'message': res['message'] ?? 'Synced files successfully', 'data': res};
+    } on ApiException catch (e) {
+      state = state.copyWith(isProcessing: false, errorBanner: e.message);
+      return {'ok': false, 'message': e.message};
+    } catch (e) {
+      state = state.copyWith(isProcessing: false, errorBanner: e.toString());
+      return {'ok': false, 'message': e.toString()};
+    }
+  }
+
   Future<void> disconnectGitHub() async {
     try {
       await _api.post('/api/connectors/github/disconnect');

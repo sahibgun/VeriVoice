@@ -201,6 +201,18 @@ export interface AuditLogEvent {
   timestamp: string;
 }
 
+export interface GitHubRepoFileRecord {
+  repo_full_name: string;
+  branch: string;
+  path: string;
+  sha: string;
+  size: number;
+  content: string;
+  chunks: string[];
+  github_url: string;
+  updated_at: string;
+}
+
 export interface AnalyticsEvent {
   event_id: string;
   event_name:
@@ -314,6 +326,9 @@ export interface ConnectorStatus {
     selected_label_ids?: string[];
     selected_label_names?: string[];
     user_email?: string;
+    indexed_prs_count?: number;
+    indexed_files_count?: number;
+    selected_branch?: string;
   };
 }
 
