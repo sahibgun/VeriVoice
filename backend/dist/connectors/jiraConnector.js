@@ -60,21 +60,53 @@ export class JiraConnector {
         }
         const host = this.cleanHost(this.config.host);
         const auth = this.getAuthHeader();
-        // 1. Fetch active issues for this project via JQL
-        const jql = encodeURIComponent(`project = "${targetProject}" ORDER BY updated DESC`);
-        const searchUrl = `https://${host}/rest/api/3/search?jql=${jql}&maxResults=50&fields=summary,description,status,assignee,updated,customfield_10016,customfield_10020`;
-        const res = await fetch(searchUrl, {
-            headers: {
-                Authorization: `Basic ${auth}`,
-                Accept: 'application/json',
-            },
-        });
-        if (!res.ok) {
-            const errorText = await res.text();
-            throw new Error(`Jira JQL search failed (HTTP ${res.status}): ${errorText}`);
+        // 1. Fetch issues for this project via new /rest/api/3/search/jql endpoint (CHANGE-2046)
+        // - Bounded query: project filter and recent updates fallback
+        // - Explicit fields requested: summary, description, status, assignee, updated, customfield_10016, customfield_10020
+        // - Cursor-based pagination: nextPageToken & isLast
+        const fieldsToFetch = [
+            'summary',
+            'description',
+            'status',
+            'assignee',
+            'updated',
+            'customfield_10016',
+            'customfield_10020',
+        ].join(',');
+        const boundedJql = `project = "${targetProject}" ORDER BY updated DESC`;
+        const issues = [];
+        let nextPageToken = undefined;
+        let isLast = false;
+        const maxPages = 5; // safety bound for synchronization batches
+        let pageCount = 0;
+        while (!isLast && pageCount < maxPages) {
+            pageCount++;
+            const queryParams = new URLSearchParams({
+                jql: boundedJql,
+                maxResults: '50',
+                fields: fieldsToFetch,
+            });
+            if (nextPageToken) {
+                queryParams.set('nextPageToken', nextPageToken);
+            }
+            const searchUrl = `https://${host}/rest/api/3/search/jql?${queryParams.toString()}`;
+            const res = await fetch(searchUrl, {
+                headers: {
+                    Authorization: `Basic ${auth}`,
+                    Accept: 'application/json',
+                },
+            });
+            if (!res.ok) {
+                const errorText = await res.text();
+                throw new Error(`Jira JQL search failed (HTTP ${res.status}): ${errorText}`);
+            }
+            const searchData = (await res.json());
+            if (Array.isArray(searchData.issues)) {
+                issues.push(...searchData.issues);
+            }
+            isLast = searchData.isLast === true || !searchData.nextPageToken;
+            nextPageToken = searchData.nextPageToken;
         }
-        const searchData = await res.json();
-        const issues = searchData.issues || [];
         const now = new Date().toISOString();
         // Determine or construct active sprint
         let activeSprintName = `${targetProject} Active Sprint`;
