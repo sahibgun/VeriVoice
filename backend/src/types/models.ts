@@ -280,6 +280,12 @@ export interface ConnectorStatus {
   rbac_mode: string;
   last_sync_at: string;
   indexed_count: number;
+  config?: {
+    host?: string;
+    email?: string;
+    project_key?: string;
+    has_token?: boolean;
+  };
 }
 
 export interface SprintInfo {

@@ -13,6 +13,8 @@ import { createReportsRouter } from './routes/reportsRoutes.js';
 import { createSettingsRouter } from './routes/settingsRoutes.js';
 import { createSprintRouter } from './routes/sprintRoutes.js';
 import { createVoiceRouter } from './routes/voiceRoutes.js';
+import { createConnectorsRouter } from './routes/connectorsRoutes.js';
+import { JiraConnector } from './connectors/jiraConnector.js';
 import { AnalyticsService } from './services/analyticsService.js';
 import { AuditEngine } from './services/auditEngine.js';
 import { GeminiClientService } from './services/geminiClient.js';
@@ -35,6 +37,29 @@ export function createVeriVoiceApp(persistPath?: string): VeriVoiceAppContext {
   const sessionManager = new SessionManager(store);
   const gemini = new GeminiClientService();
   const analytics = new AnalyticsService(store);
+
+  // Initialize JiraConnector with environment defaults if present
+  const jiraConnector = new JiraConnector(store, {
+    host: config.jiraHost,
+    email: config.jiraEmail,
+    apiToken: config.jiraApiToken,
+    projectKey: config.jiraProjectKey,
+  });
+
+  // If env variables were provided and connector was disconnected, initialize state
+  if (jiraConnector.isLiveConfigured()) {
+    const conn = store.db.connectors.find((c) => c.id === 'jira');
+    if (conn && conn.status === 'Disconnected') {
+      conn.status = 'Connected';
+      conn.config = {
+        host: config.jiraHost,
+        email: config.jiraEmail,
+        project_key: config.jiraProjectKey || 'PROJ',
+        has_token: true,
+      };
+    }
+  }
+
   const auditEngine = new AuditEngine(store, gemini, analytics);
   const memoryEngine = new MemoryEngine(store, gemini, analytics);
   const momEngine = new MomEngine(store, gemini, analytics);
@@ -84,6 +109,7 @@ export function createVeriVoiceApp(persistPath?: string): VeriVoiceAppContext {
   app.use('/api/memory', createMemoryRouter(sessionManager, memoryEngine));
   app.use('/api/notes', createNotesRouter(store, sessionManager, momEngine));
   app.use('/api/actions', createActionsRouter(store, sessionManager, writeExecutor));
+  app.use('/api/connectors', createConnectorsRouter(store, sessionManager, jiraConnector, analytics));
   app.use('/api/reports', createReportsRouter(store, sessionManager, reportGenerator));
   app.use('/api/settings', createSettingsRouter(store, sessionManager));
   app.use('/api/admin', createAdminRouter(store, sessionManager, analytics));

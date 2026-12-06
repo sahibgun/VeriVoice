@@ -10,4 +10,8 @@ export const config = {
     maxPrDiffChars: 24000,
     maxGlossaryTerms: 100,
     defaultRetentionDays: 180,
+    jiraHost: process.env.JIRA_HOST?.trim() || '',
+    jiraEmail: process.env.JIRA_EMAIL?.trim() || '',
+    jiraApiToken: process.env.JIRA_API_TOKEN?.trim() || '',
+    jiraProjectKey: process.env.JIRA_PROJECT_KEY?.trim() || '',
 };

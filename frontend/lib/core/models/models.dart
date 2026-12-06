@@ -114,6 +114,28 @@ class UserProfile {
       );
 }
 
+class ConnectorConfig {
+  final String? host;
+  final String? email;
+  final String? projectKey;
+  final bool hasToken;
+
+  const ConnectorConfig({
+    this.host,
+    this.email,
+    this.projectKey,
+    this.hasToken = false,
+  });
+
+  factory ConnectorConfig.fromJson(Map<String, dynamic> json) =>
+      ConnectorConfig(
+        host: json['host'] as String?,
+        email: json['email'] as String?,
+        projectKey: json['project_key'] as String?,
+        hasToken: json['has_token'] as bool? ?? false,
+      );
+}
+
 class ConnectorStatus {
   final String id;
   final String name;
@@ -121,6 +143,7 @@ class ConnectorStatus {
   final String status;
   final String rbacMode;
   final int indexedCount;
+  final ConnectorConfig? config;
 
   const ConnectorStatus({
     required this.id,
@@ -129,6 +152,7 @@ class ConnectorStatus {
     required this.status,
     required this.rbacMode,
     required this.indexedCount,
+    this.config,
   });
 
   factory ConnectorStatus.fromJson(Map<String, dynamic> json) =>
@@ -139,6 +163,9 @@ class ConnectorStatus {
         status: json['status'] as String,
         rbacMode: json['rbac_mode'] as String? ?? '',
         indexedCount: json['indexed_count'] as int? ?? 0,
+        config: json['config'] != null
+            ? ConnectorConfig.fromJson(json['config'] as Map<String, dynamic>)
+            : null,
       );
 }
 

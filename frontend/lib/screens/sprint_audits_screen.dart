@@ -8,6 +8,7 @@ import '../widgets/citation_chip.dart';
 import '../widgets/pipeline_stepper.dart';
 import '../widgets/status_badges.dart';
 import '../widgets/voice_console_bar.dart';
+import 'jira_connect_modal.dart';
 
 class SprintAuditsScreen extends ConsumerWidget {
   const SprintAuditsScreen({super.key});
@@ -64,9 +65,14 @@ class SprintAuditsScreen extends ConsumerWidget {
                         sprints: state.sprints,
                         counts: state.auditCounts,
                         activeFilter: state.auditStatusFilter,
+                        jiraConnector: state.connectors.cast<ConnectorStatus?>().firstWhere(
+                              (c) => c?.id == 'jira',
+                              orElse: () => null,
+                            ),
                         onSelectSprint: notifier.selectSprint,
                         onFilterChange: notifier.setAuditFilter,
                         onPushToTalk: () => openSilentTextDialog(context, ref),
+                        onOpenJiraConnect: () => _openJiraModal(context, state),
                       ),
                       const SizedBox(height: 18),
                       if (filteredAudits.isEmpty)
@@ -104,6 +110,17 @@ class SprintAuditsScreen extends ConsumerWidget {
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: VeriVoiceColors.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              FilledButton.icon(
+                                onPressed: () => _openJiraModal(context, state),
+                                icon: const Icon(Icons.hub_outlined, size: 18),
+                                label: const Text('Connect Jira Board'),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: const Color(0xFF0052CC),
+                                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                 ),
                               ),
                             ],
@@ -149,9 +166,14 @@ class SprintAuditsScreen extends ConsumerWidget {
                   sprints: state.sprints,
                   counts: state.auditCounts,
                   activeFilter: state.auditStatusFilter,
+                  jiraConnector: state.connectors.cast<ConnectorStatus?>().firstWhere(
+                        (c) => c?.id == 'jira',
+                        orElse: () => null,
+                      ),
                   onSelectSprint: notifier.selectSprint,
                   onFilterChange: notifier.setAuditFilter,
                   onPushToTalk: () => openSilentTextDialog(context, ref),
+                  onOpenJiraConnect: () => _openJiraModal(context, state),
                 ),
                 const SizedBox(height: 16),
                 if (filteredAudits.isEmpty)
@@ -211,6 +233,17 @@ class SprintAuditsScreen extends ConsumerWidget {
                 const _LiveSystemFooter(),
               ],
             ),
+    );
+  }
+
+  void _openJiraModal(BuildContext context, VeriVoiceState state) {
+    final jira = state.connectors.cast<ConnectorStatus?>().firstWhere(
+          (c) => c?.id == 'jira',
+          orElse: () => null,
+        );
+    showDialog<bool>(
+      context: context,
+      builder: (_) => JiraConnectModal(jiraConnector: jira),
     );
   }
 
@@ -274,18 +307,22 @@ class _SprintHeaderCard extends StatelessWidget {
   final List<SprintInfo> sprints;
   final Map<String, int> counts;
   final String activeFilter;
+  final ConnectorStatus? jiraConnector;
   final void Function(String) onSelectSprint;
   final void Function(String) onFilterChange;
   final VoidCallback onPushToTalk;
+  final VoidCallback onOpenJiraConnect;
 
   const _SprintHeaderCard({
     required this.sprint,
     required this.sprints,
     required this.counts,
     required this.activeFilter,
+    this.jiraConnector,
     required this.onSelectSprint,
     required this.onFilterChange,
     required this.onPushToTalk,
+    required this.onOpenJiraConnect,
   });
 
   @override
@@ -404,16 +441,53 @@ class _SprintHeaderCard extends StatelessWidget {
                   ),
                 ],
               ),
-              FilledButton.icon(
-                onPressed: onPushToTalk,
-                style: FilledButton.styleFrom(
-                  backgroundColor: VeriVoiceColors.primaryContainer,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: onOpenJiraConnect,
+                      icon: Icon(
+                        Icons.hub_outlined,
+                        size: 16,
+                        color: (jiraConnector?.status == 'Connected' || jiraConnector?.status == 'Synced')
+                            ? const Color(0xFF10B981)
+                            : const Color(0xFF0052CC),
+                      ),
+                      label: Text(
+                        (jiraConnector?.status == 'Connected' || jiraConnector?.status == 'Synced')
+                            ? 'Jira Connected'
+                            : 'Connect Jira',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: (jiraConnector?.status == 'Connected' || jiraConnector?.status == 'Synced')
+                              ? const Color(0xFF047857)
+                              : const Color(0xFF0052CC),
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        side: BorderSide(
+                          color: (jiraConnector?.status == 'Connected' || jiraConnector?.status == 'Synced')
+                              ? const Color(0xFF10B981).withValues(alpha: 0.5)
+                              : const Color(0xFF0052CC).withValues(alpha: 0.4),
+                        ),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton.icon(
+                      onPressed: onPushToTalk,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: VeriVoiceColors.primaryContainer,
+                        padding:
+                            const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      ),
+                      icon: const Icon(Icons.mic, size: 18),
+                      label: const Text('Push-to-Talk Voice Query (⌥ Space)'),
+                    ),
+                  ],
                 ),
-                icon: const Icon(Icons.mic, size: 18),
-                label: const Text('Push-to-Talk Voice Query (⌥ Space)'),
-              ),
             ],
           ),
           const SizedBox(height: 14),

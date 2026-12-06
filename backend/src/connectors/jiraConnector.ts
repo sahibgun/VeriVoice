@@ -1,45 +1,268 @@
 import { IJiraConnector } from './types.js';
 import { VeriVoiceStore } from '../data/store.js';
+import { JiraStoryRecord, SprintInfo } from '../types/models.js';
+
+export interface JiraConfig {
+  host?: string;
+  email?: string;
+  apiToken?: string;
+  projectKey?: string;
+}
 
 export class JiraConnector implements IJiraConnector {
   constructor(
     private store: VeriVoiceStore,
-    private config?: { host?: string; email?: string; apiToken?: string },
+    private config?: JiraConfig,
   ) {}
+
+  public setConfig(newConfig: JiraConfig) {
+    this.config = { ...this.config, ...newConfig };
+  }
+
+  public getConfig(): JiraConfig | undefined {
+    return this.config;
+  }
 
   public isLiveConfigured(): boolean {
     return Boolean(this.config?.host && this.config?.email && this.config?.apiToken);
   }
 
-  public async testConnection(): Promise<boolean> {
-    if (!this.isLiveConfigured()) return true;
-    try {
-      const auth = Buffer.from(`${this.config!.email}:${this.config!.apiToken}`).toString('base64');
-      const res = await fetch(`https://${this.config!.host}/rest/api/3/myself`, {
-        headers: { Authorization: `Basic ${auth}`, Accept: 'application/json' },
-      });
-      return res.ok;
-    } catch {
-      return false;
+  private cleanHost(host: string): string {
+    return host.replace(/^https?:\/\//i, '').replace(/\/.*$/, '').trim();
+  }
+
+  private getAuthHeader(): string {
+    return Buffer.from(`${this.config!.email!.trim()}:${this.config!.apiToken!.trim()}`).toString('base64');
+  }
+
+  public async testConnection(): Promise<{ ok: boolean; message: string; user?: { displayName: string; emailAddress: string } }> {
+    if (!this.isLiveConfigured()) {
+      return { ok: false, message: 'Jira host, email, and API token are required.' };
     }
+    try {
+      const host = this.cleanHost(this.config!.host!);
+      const auth = this.getAuthHeader();
+      const res = await fetch(`https://${host}/rest/api/3/myself`, {
+        headers: {
+          Authorization: `Basic ${auth}`,
+          Accept: 'application/json',
+        },
+      });
+      if (res.ok) {
+        const data = await res.json() as { displayName?: string; emailAddress?: string };
+        return {
+          ok: true,
+          message: `Connected successfully to Jira Cloud as ${data.displayName || data.emailAddress || 'User'}.`,
+          user: {
+            displayName: data.displayName || 'Jira User',
+            emailAddress: data.emailAddress || this.config!.email!,
+          },
+        };
+      }
+      if (res.status === 401 || res.status === 403) {
+        return { ok: false, message: 'Invalid Jira credentials. Check your email and API token.' };
+      }
+      return { ok: false, message: `Jira returned HTTP ${res.status}: ${res.statusText}` };
+    } catch (err: any) {
+      return { ok: false, message: `Connection failed: ${err.message || String(err)}` };
+    }
+  }
+
+  public async syncSprintAndIssues(projectKey?: string): Promise<{
+    sprint: SprintInfo | null;
+    syncedStoriesCount: number;
+    projectKey: string;
+  }> {
+    const targetProject = (projectKey || this.config?.projectKey || 'PROJ').toUpperCase().trim();
+    if (!this.isLiveConfigured()) {
+      throw new Error('Jira is not configured with host, email, and API token.');
+    }
+
+    const host = this.cleanHost(this.config!.host!);
+    const auth = this.getAuthHeader();
+
+    // 1. Fetch active issues for this project via JQL
+    const jql = encodeURIComponent(`project = "${targetProject}" ORDER BY updated DESC`);
+    const searchUrl = `https://${host}/rest/api/3/search?jql=${jql}&maxResults=50&fields=summary,description,status,assignee,updated,customfield_10016,customfield_10020`;
+
+    const res = await fetch(searchUrl, {
+      headers: {
+        Authorization: `Basic ${auth}`,
+        Accept: 'application/json',
+      },
+    });
+
+    if (!res.ok) {
+      const errorText = await res.text();
+      throw new Error(`Jira JQL search failed (HTTP ${res.status}): ${errorText}`);
+    }
+
+    const searchData = await res.json() as {
+      issues?: Array<{
+        key: string;
+        fields: Record<string, any>;
+      }>;
+    };
+
+    const issues = searchData.issues || [];
+    const now = new Date().toISOString();
+
+    // Determine or construct active sprint
+    let activeSprintName = `${targetProject} Active Sprint`;
+    let sprintId = `sprint-${targetProject.toLowerCase()}-active`;
+
+    // Try finding sprint name from customfield_10020 (standard Jira Agile sprint field)
+    for (const issue of issues) {
+      const sprintField = issue.fields.customfield_10020;
+      if (Array.isArray(sprintField) && sprintField.length > 0) {
+        const activeItem = sprintField.find((s: any) => s.state === 'active') || sprintField[0];
+        if (activeItem?.name) {
+          activeSprintName = activeItem.name;
+          sprintId = `sprint-jira-${activeItem.id || targetProject.toLowerCase()}`;
+          break;
+        }
+      }
+    }
+
+    const sprint: SprintInfo = {
+      sprint_id: sprintId,
+      name: activeSprintName,
+      initiative: `${targetProject} Core Delivery`,
+      project_key: targetProject,
+      date_range_label: 'Current Active Sprint',
+      status: 'Active',
+      total_stories: issues.length,
+      verified_pct: 0,
+    };
+
+    // Replace or add sprint in store
+    const existingSprintIndex = this.store.db.sprints.findIndex((s) => s.sprint_id === sprintId || s.project_key === targetProject);
+    if (existingSprintIndex >= 0) {
+      this.store.db.sprints[existingSprintIndex] = sprint;
+    } else {
+      this.store.db.sprints.unshift(sprint);
+    }
+
+    // Convert issues to JiraStoryRecords
+    const syncedStories: JiraStoryRecord[] = issues.map((issue) => {
+      const f = issue.fields;
+      const summary = f.summary || issue.key;
+      let descText = '';
+      if (typeof f.description === 'string') {
+        descText = f.description;
+      } else if (f.description && typeof f.description === 'object' && Array.isArray(f.description.content)) {
+        // Parse Atlassian Document Format (ADF) simple paragraphs
+        descText = f.description.content
+          .map((node: any) =>
+            node.content?.map((c: any) => c.text || '').join('') || '',
+          )
+          .join('\n');
+      }
+
+      // Extract acceptance criteria from customfield_10016 or description
+      const rawAc = f.customfield_10016 || descText || '';
+      const lines = rawAc
+        .split('\n')
+        .map((l: string) => l.trim())
+        .filter((l: string) => l.length > 0 && !l.startsWith('#') && !l.toLowerCase().startsWith('acceptance criteria'));
+
+      const acceptanceCriteria = (lines.length > 0 ? lines : [summary]).slice(0, 6).map((line: string, idx: number) => ({
+        id: `ac-${issue.key.toLowerCase()}-${idx + 1}`,
+        text: line.replace(/^[-*•\d.)\s]+/, '').trim() || line,
+      }));
+
+      const assigneeName = f.assignee?.displayName || 'Unassigned';
+      const initials = assigneeName
+        .split(' ')
+        .map((w: string) => w[0])
+        .join('')
+        .toUpperCase()
+        .slice(0, 2) || 'UN';
+
+      const statusCategory = f.status?.statusCategory?.key || '';
+      let mappedStatus: 'Done' | 'Ready for QA' | 'In Progress' = 'In Progress';
+      if (statusCategory === 'done' || f.status?.name?.toLowerCase().includes('done')) {
+        mappedStatus = 'Done';
+      } else if (f.status?.name?.toLowerCase().includes('qa') || f.status?.name?.toLowerCase().includes('review')) {
+        mappedStatus = 'Ready for QA';
+      }
+
+      return {
+        issue_key: issue.key,
+        sprint_id: sprintId,
+        project_key: targetProject,
+        title: summary,
+        subtitle: descText.slice(0, 100) || `Imported from Jira project ${targetProject}`,
+        status: mappedStatus,
+        assignee_name: assigneeName,
+        assignee_role: 'Contributor',
+        assignee_initials: initials,
+        acceptance_criteria: acceptanceCriteria,
+        jira_url: `https://${host}/browse/${issue.key}`,
+        updated_at: f.updated || now,
+        updated_ago_label: 'Just now',
+      };
+    });
+
+    // Merge into store: remove old stories for this project and insert freshly fetched
+    this.store.db.stories = [
+      ...syncedStories,
+      ...this.store.db.stories.filter((s) => s.project_key !== targetProject),
+    ];
+
+    // Update Jira connector status
+    const connector = this.store.db.connectors.find((c) => c.id === 'jira');
+    if (connector) {
+      connector.status = 'Synced';
+      connector.last_sync_at = now;
+      connector.indexed_count = syncedStories.length;
+      connector.config = {
+        host,
+        email: this.config!.email,
+        project_key: targetProject,
+        has_token: true,
+      };
+    }
+
+    this.store.save();
+
+    return {
+      sprint,
+      syncedStoriesCount: syncedStories.length,
+      projectKey: targetProject,
+    };
   }
 
   public async getStory(issueKey: string) {
     if (this.isLiveConfigured()) {
       try {
-        const auth = Buffer.from(`${this.config!.email}:${this.config!.apiToken}`).toString('base64');
-        const res = await fetch(`https://${this.config!.host}/rest/api/3/issue/${issueKey}`, {
+        const host = this.cleanHost(this.config!.host!);
+        const auth = this.getAuthHeader();
+        const res = await fetch(`https://${host}/rest/api/3/issue/${issueKey}`, {
           headers: { Authorization: `Basic ${auth}`, Accept: 'application/json' },
         });
         if (res.ok) {
           const json = await res.json() as any;
           const fields = json.fields || {};
-          const acText: string = fields.customfield_10016 || fields.description || '';
-          const lines = acText.split('\n').filter((l: string) => l.trim().length > 0);
+          let descText = '';
+          if (typeof fields.description === 'string') {
+            descText = fields.description;
+          } else if (fields.description?.content) {
+            descText = fields.description.content
+              .map((node: any) => node.content?.map((c: any) => c.text || '').join('') || '')
+              .join('\n');
+          }
+
+          const acText: string = fields.customfield_10016 || descText || '';
+          const lines = acText
+            .split('\n')
+            .map((l: string) => l.trim())
+            .filter((l: string) => l.length > 0 && !l.toLowerCase().startsWith('acceptance criteria'));
+
           return {
             issueKey: json.key,
             summary: fields.summary || '',
-            description: typeof fields.description === 'string' ? fields.description : '',
+            description: descText,
             status: fields.status?.name || 'Open',
             acceptanceCriteria: lines.length > 0 ? lines : ['No AC specified.'],
             linkedPrUrls: [],
@@ -50,7 +273,7 @@ export class JiraConnector implements IJiraConnector {
           };
         }
       } catch {
-        // Fallback to sandbox below
+        // Fallback to local store below
       }
     }
 
@@ -81,10 +304,11 @@ export class JiraConnector implements IJiraConnector {
   }): Promise<{ ticketKey: string; webUrl: string }> {
     if (this.isLiveConfigured()) {
       try {
-        const auth = Buffer.from(`${this.config!.email}:${this.config!.apiToken}`).toString('base64');
+        const host = this.cleanHost(this.config!.host!);
+        const auth = this.getAuthHeader();
         const body = {
           fields: {
-            project: { key: payload.projectKey },
+            project: { key: payload.projectKey.toUpperCase() },
             summary: payload.summary,
             description: {
               type: 'doc',
@@ -94,7 +318,7 @@ export class JiraConnector implements IJiraConnector {
             issuetype: { name: payload.issueType || 'Task' },
           },
         };
-        const res = await fetch(`https://${this.config!.host}/rest/api/3/issue`, {
+        const res = await fetch(`https://${host}/rest/api/3/issue`, {
           method: 'POST',
           headers: {
             Authorization: `Basic ${auth}`,
@@ -107,19 +331,19 @@ export class JiraConnector implements IJiraConnector {
           const json = await res.json() as any;
           return {
             ticketKey: json.key,
-            webUrl: `https://${this.config!.host}/browse/${json.key}`,
+            webUrl: `https://${host}/browse/${json.key}`,
           };
         }
       } catch {
-        // Fall back to sandbox generation
+        // Fall back to local ID generation
       }
     }
 
     const rnd = Math.floor(100 + Math.random() * 900);
-    const ticketKey = `${payload.projectKey}-${rnd}`;
+    const ticketKey = `${payload.projectKey.toUpperCase()}-${rnd}`;
     return {
       ticketKey,
-      webUrl: `https://jira.acme-corp.internal/browse/${ticketKey}`,
+      webUrl: `https://jira.internal/browse/${ticketKey}`,
     };
   }
 }

@@ -6,7 +6,7 @@ export interface ExternalSyncStatus {
 }
 
 export interface IJiraConnector {
-  testConnection(): Promise<boolean>;
+  testConnection(): Promise<{ ok: boolean; message: string; user?: { displayName: string; emailAddress: string } } | boolean>;
   getStory(issueKey: string): Promise<{
     issueKey: string;
     summary: string;

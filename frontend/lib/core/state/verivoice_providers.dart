@@ -785,6 +785,84 @@ class VeriVoiceController extends Notifier<VeriVoiceState> {
     }
   }
 
+  Future<void> fetchConnectors() async {
+    try {
+      final res = await _api.get('/api/connectors');
+      final connectors = ((res['connectors'] as List?) ?? [])
+          .map((e) => ConnectorStatus.fromJson(e as Map<String, dynamic>))
+          .toList();
+      state = state.copyWith(connectors: connectors);
+    } catch (_) {}
+  }
+
+  Future<Map<String, dynamic>> testJiraConnection({
+    String? host,
+    String? email,
+    String? apiToken,
+  }) async {
+    try {
+      final res = await _api.post('/api/connectors/jira/test', {
+        if (host != null) 'host': host,
+        if (email != null) 'email': email,
+        if (apiToken != null) 'apiToken': apiToken,
+      });
+      return res;
+    } on ApiException catch (e) {
+      return {'ok': false, 'message': e.message};
+    } catch (e) {
+      return {'ok': false, 'message': e.toString()};
+    }
+  }
+
+  Future<Map<String, dynamic>> configureJira({
+    required String host,
+    required String email,
+    required String apiToken,
+    String? projectKey,
+  }) async {
+    try {
+      final res = await _api.post('/api/connectors/jira/configure', {
+        'host': host,
+        'email': email,
+        'apiToken': apiToken,
+        'projectKey': projectKey ?? 'PROJ',
+      });
+      await fetchConnectors();
+      return {'ok': true, 'message': res['message'] ?? 'Configured successfully'};
+    } on ApiException catch (e) {
+      return {'ok': false, 'message': e.message};
+    } catch (e) {
+      return {'ok': false, 'message': e.toString()};
+    }
+  }
+
+  Future<Map<String, dynamic>> syncJiraProject([String? projectKey]) async {
+    state = state.copyWith(isProcessing: true, clearError: true);
+    try {
+      final res = await _api.post('/api/connectors/jira/sync', {
+        if (projectKey != null) 'projectKey': projectKey,
+      });
+      await refreshWorkspaceData();
+      await fetchConnectors();
+      state = state.copyWith(isProcessing: false);
+      return {'ok': true, 'message': res['message'] ?? 'Synced successfully', 'data': res};
+    } on ApiException catch (e) {
+      state = state.copyWith(isProcessing: false, errorBanner: e.message);
+      return {'ok': false, 'message': e.message};
+    } catch (e) {
+      state = state.copyWith(isProcessing: false, errorBanner: e.toString());
+      return {'ok': false, 'message': e.toString()};
+    }
+  }
+
+  Future<void> disconnectJira() async {
+    try {
+      await _api.post('/api/connectors/jira/disconnect');
+      await fetchConnectors();
+      await refreshWorkspaceData();
+    } catch (_) {}
+  }
+
   Future<void> updateConnectorStatus(String id, String status) async {
     try {
       await _api.put('/api/admin/connectors/$id', {'status': status});

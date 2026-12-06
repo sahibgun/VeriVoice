@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/state/verivoice_providers.dart';
 import '../core/theme/verivoice_theme.dart';
+import 'jira_connect_modal.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -87,6 +88,119 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     onChanged: (v) => notifier.updateAudioPrefs(
                       prefs.copyWith(headsetConnected: v),
                     ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Jira Cloud Connector Integration
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: VeriVoiceColors.surfaceLowest,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: VeriVoiceColors.outlineVariant.withValues(alpha: 0.45),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.hub_outlined, color: Color(0xFF0052CC), size: 22),
+                          const SizedBox(width: 10),
+                          const Text(
+                            'Jira Cloud Integration',
+                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                      Builder(builder: (context) {
+                        final jira = state.connectors.cast<ConnectorStatus?>().firstWhere(
+                              (c) => c?.id == 'jira',
+                              orElse: () => null,
+                            );
+                        final isConn = jira?.status == 'Connected' || jira?.status == 'Synced';
+                        return Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: isConn
+                                ? const Color(0xFF10B981).withValues(alpha: 0.12)
+                                : Colors.grey.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            isConn ? 'Connected (${jira?.indexedCount ?? 0} stories)' : 'Disconnected',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: isConn ? const Color(0xFF047857) : Colors.grey[700],
+                            ),
+                          ),
+                        );
+                      }),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Connect your Atlassian Jira Cloud workspace to sync sprints, stories, and acceptance criteria in real-time.',
+                    style: TextStyle(fontSize: 12.5, color: VeriVoiceColors.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.icon(
+                        onPressed: () {
+                          final jira = state.connectors.cast<ConnectorStatus?>().firstWhere(
+                                (c) => c?.id == 'jira',
+                                orElse: () => null,
+                              );
+                          showDialog<bool>(
+                            context: context,
+                            builder: (_) => JiraConnectModal(jiraConnector: jira),
+                          );
+                        },
+                        icon: const Icon(Icons.settings_input_composite, size: 16),
+                        label: const Text('Configure Jira Connection'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF0052CC),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                      ),
+                      Builder(builder: (context) {
+                        final jira = state.connectors.cast<ConnectorStatus?>().firstWhere(
+                              (c) => c?.id == 'jira',
+                              orElse: () => null,
+                            );
+                        final isConn = jira?.status == 'Connected' || jira?.status == 'Synced';
+                        if (!isConn) return const SizedBox.shrink();
+                        return OutlinedButton.icon(
+                          onPressed: () async {
+                            final res = await notifier.syncJiraProject();
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(res['message'] ?? 'Sync complete'),
+                                  backgroundColor: res['ok'] == true ? const Color(0xFF10B981) : Colors.red,
+                                ),
+                              );
+                            }
+                          },
+                          icon: const Icon(Icons.sync, size: 16),
+                          label: const Text('Sync Now'),
+                          style: OutlinedButton.styleFrom(
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          ),
+                        );
+                      }),
+                    ],
                   ),
                 ],
               ),
