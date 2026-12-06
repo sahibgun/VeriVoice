@@ -16,4 +16,7 @@ export const config = {
     jiraProjectKey: process.env.JIRA_PROJECT_KEY?.trim() || '',
     githubToken: process.env.GITHUB_TOKEN?.trim() || '',
     githubRepo: process.env.GITHUB_REPO?.trim() || '',
+    gmailClientId: process.env.GMAIL_CLIENT_ID?.trim() || '',
+    gmailClientSecret: process.env.GMAIL_CLIENT_SECRET?.trim() || '',
+    gmailRedirectUri: process.env.GMAIL_REDIRECT_URI?.trim() || 'http://localhost:3001/api/connectors/gmail/oauth/callback',
 };

@@ -195,23 +195,33 @@ export class KnowledgeBaseService {
       }
     }
 
-    // 3. Index and score Project Emails & Notes
+    // 3. Index and score Project Emails & Notes (including label-synced Gmail)
     for (const email of this.store.db.emails) {
-      const fullText = `${email.subject} ${email.sender} ${email.mailbox} ${email.body_summary} ${email.project_key}`;
+      const labelText = (email.label_names || []).join(' ');
+      const fullText = `${email.subject} ${email.sender} ${email.mailbox} ${labelText} ${email.body_summary} ${email.body_full || ''} ${email.project_key}`;
       let score = 0;
+      if (opts?.explicitKeys?.some((k) => fullText.toUpperCase().includes(k))) {
+        score += 25;
+      }
       for (const tok of queryTokens) {
-        if (fullText.toLowerCase().includes(tok)) score += 3;
+        if (fullText.toLowerCase().includes(tok)) score += 4;
       }
       if (score > 0) {
         records.push({
           id: `email-${email.email_id}`,
           sourceType: 'email',
+          key: email.thread_id ? `Thread ${email.thread_id.slice(0, 8)}` : `Email ${email.email_id.slice(0, 8)}`,
           title: `Email: ${email.subject}`,
-          summary: `Mailbox: ${email.mailbox} | Sender: ${email.sender} | Date: ${email.timestamp}`,
-          content: `Subject: ${email.subject}\nFrom: ${email.sender}\nTo: ${email.recipients.join(', ')}\nMailbox: ${email.mailbox}\nDate: ${email.timestamp}\nSummary: ${email.body_summary}`,
+          summary: `Mailbox/Labels: ${email.mailbox} ${labelText ? `[${labelText}]` : ''} | From: ${email.sender} | Date: ${email.timestamp}`,
+          content: `Subject: ${email.subject}\nFrom: ${email.sender}\nTo: ${email.recipients.join(', ')}\nMailbox/Labels: ${email.mailbox} ${labelText ? `(${labelText})` : ''}\nDate: ${email.timestamp}\nProject Key: ${email.project_key}\nSummary: ${email.body_summary}\nBody:\n${email.body_full || email.body_summary}\nGmail URL: ${email.url}`,
           url: email.url,
           updatedAt: email.timestamp,
-          metadata: { score },
+          metadata: {
+            score,
+            threadId: email.thread_id,
+            labelNames: email.label_names || [email.mailbox],
+            sender: email.sender,
+          },
         });
       }
     }

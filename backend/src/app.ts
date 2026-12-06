@@ -16,6 +16,7 @@ import { createVoiceRouter } from './routes/voiceRoutes.js';
 import { createConnectorsRouter } from './routes/connectorsRoutes.js';
 import { JiraConnector } from './connectors/jiraConnector.js';
 import { GitHubConnector } from './connectors/githubConnector.js';
+import { GmailConnector } from './connectors/gmailConnector.js';
 import { AnalyticsService } from './services/analyticsService.js';
 import { AuditEngine } from './services/auditEngine.js';
 import { GeminiClientService } from './services/geminiClient.js';
@@ -44,6 +45,16 @@ export function createVeriVoiceApp(persistPath?: string): VeriVoiceAppContext {
   // Load any persisted secrets from store.secrets (survives restarts)
   const savedJira = store.secrets['jira'] as { host?: string; email?: string; apiToken?: string; projectKey?: string } | undefined;
   const savedGitHub = store.secrets['github'] as { token?: string; defaultRepo?: string } | undefined;
+  const savedGmail = store.secrets['gmail'] as {
+    clientId?: string;
+    clientSecret?: string;
+    accessToken?: string;
+    refreshToken?: string;
+    tokenExpiry?: number;
+    userEmail?: string;
+    selectedLabelIds?: string[];
+    selectedLabelNames?: string[];
+  } | undefined;
 
   // Initialize JiraConnector with environment defaults or persisted secrets
   const jiraConnector = new JiraConnector(store, {
@@ -57,6 +68,19 @@ export function createVeriVoiceApp(persistPath?: string): VeriVoiceAppContext {
   const githubConnector = new GitHubConnector(store, {
     token: config.githubToken || savedGitHub?.token,
     defaultRepo: config.githubRepo || savedGitHub?.defaultRepo,
+  });
+
+  // Initialize GmailConnector with OAuth config & persisted credentials
+  const gmailConnector = new GmailConnector(store, {
+    clientId: config.gmailClientId || savedGmail?.clientId,
+    clientSecret: config.gmailClientSecret || savedGmail?.clientSecret,
+    redirectUri: config.gmailRedirectUri,
+    accessToken: savedGmail?.accessToken,
+    refreshToken: savedGmail?.refreshToken,
+    tokenExpiry: savedGmail?.tokenExpiry,
+    userEmail: savedGmail?.userEmail,
+    selectedLabelIds: savedGmail?.selectedLabelIds || [],
+    selectedLabelNames: savedGmail?.selectedLabelNames || [],
   });
 
   // If credentials are configured, ensure connector state reflects Connected
@@ -89,6 +113,27 @@ export function createVeriVoiceApp(persistPath?: string): VeriVoiceAppContext {
         repo_full_name: githubConnector.getConfig()?.defaultRepo || config.githubRepo,
         has_token: true,
       };
+    }
+  }
+
+  if (gmailConnector.isLiveConfigured()) {
+    const emailConn = store.db.connectors.find((c) => c.id === 'email');
+    if (emailConn) {
+      if (emailConn.status === 'Disconnected') {
+        emailConn.status = 'Connected';
+      }
+      emailConn.config = {
+        has_token: true,
+        user_email: gmailConnector.getConfig().userEmail || emailConn.config?.user_email,
+        selected_label_ids: gmailConnector.getConfig().selectedLabelIds || emailConn.config?.selected_label_ids,
+        selected_label_names: gmailConnector.getConfig().selectedLabelNames || emailConn.config?.selected_label_names,
+      };
+    }
+    // Auto-sync in background on startup if labels exist
+    if ((gmailConnector.getConfig().selectedLabelIds || []).length > 0) {
+      gmailConnector.syncLabeledEmails().catch((err) => {
+        console.warn('[Startup] Background Gmail sync on launch deferred or failed:', err.message);
+      });
     }
   }
 
@@ -144,7 +189,7 @@ export function createVeriVoiceApp(persistPath?: string): VeriVoiceAppContext {
   app.use('/api/memory', createMemoryRouter(sessionManager, memoryEngine));
   app.use('/api/notes', createNotesRouter(store, sessionManager, momEngine));
   app.use('/api/actions', createActionsRouter(store, sessionManager, writeExecutor));
-  app.use('/api/connectors', createConnectorsRouter(store, sessionManager, jiraConnector, githubConnector, analytics));
+  app.use('/api/connectors', createConnectorsRouter(store, sessionManager, jiraConnector, githubConnector, gmailConnector, analytics));
   app.use('/api/reports', createReportsRouter(store, sessionManager, reportGenerator));
   app.use('/api/settings', createSettingsRouter(store, sessionManager));
   app.use('/api/admin', createAdminRouter(store, sessionManager, analytics));

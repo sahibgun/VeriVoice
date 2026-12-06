@@ -7,6 +7,7 @@ import '../core/state/verivoice_providers.dart';
 import '../core/theme/verivoice_theme.dart';
 import 'jira_connect_modal.dart';
 import 'github_connect_modal.dart';
+import 'gmail_connect_modal.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -310,6 +311,119 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           },
                           icon: const Icon(Icons.sync, size: 16),
                           label: const Text('Sync PRs Now'),
+                          style: OutlinedButton.styleFrom(
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          ),
+                        );
+                      }),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Email Stream / Gmail Integration Section
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: VeriVoiceColors.surfaceLowest,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: VeriVoiceColors.outlineVariant.withValues(alpha: 0.45),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.mark_email_read_outlined, color: Color(0xFFEA4335), size: 22),
+                          SizedBox(width: 10),
+                          Text(
+                            'Gmail & Email Stream Integration',
+                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                      Builder(builder: (context) {
+                        final emailConn = state.connectors.cast<ConnectorStatus?>().firstWhere(
+                              (c) => c?.id == 'email',
+                              orElse: () => null,
+                            );
+                        final isConn = emailConn?.status == 'Connected' || emailConn?.status == 'Synced';
+                        return Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: isConn
+                                ? const Color(0xFF10B981).withValues(alpha: 0.12)
+                                : Colors.grey.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            isConn ? 'Connected (${emailConn?.indexedCount ?? 0} Emails)' : 'Disconnected',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: isConn ? const Color(0xFF047857) : Colors.grey[700],
+                            ),
+                          ),
+                        );
+                      }),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Select specific Gmail labels to clean and sync into the Unified Knowledge Base, Project Memory, and Voice Hub.',
+                    style: TextStyle(fontSize: 12.5, color: VeriVoiceColors.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.icon(
+                        onPressed: () {
+                          final emailConn = state.connectors.cast<ConnectorStatus?>().firstWhere(
+                                (c) => c?.id == 'email',
+                                orElse: () => null,
+                              );
+                          showDialog<bool>(
+                            context: context,
+                            builder: (_) => GmailConnectModal(emailConnector: emailConn),
+                          );
+                        },
+                        icon: const Icon(Icons.label_outline, size: 16),
+                        label: const Text('Manage Gmail Labels & OAuth'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFEA4335),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                      ),
+                      Builder(builder: (context) {
+                        final emailConn = state.connectors.cast<ConnectorStatus?>().firstWhere(
+                              (c) => c?.id == 'email',
+                              orElse: () => null,
+                            );
+                        final isConn = emailConn?.status == 'Connected' || emailConn?.status == 'Synced';
+                        if (!isConn) return const SizedBox.shrink();
+                        return OutlinedButton.icon(
+                          onPressed: () async {
+                            final res = await notifier.syncGmail();
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(res['message'] ?? 'Gmail sync complete'),
+                                  backgroundColor: res['ok'] == true ? const Color(0xFF10B981) : Colors.red,
+                                ),
+                              );
+                            }
+                          },
+                          icon: const Icon(Icons.sync, size: 16),
+                          label: const Text('Sync Labeled Emails Now'),
                           style: OutlinedButton.styleFrom(
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                           ),

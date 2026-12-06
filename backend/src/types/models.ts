@@ -279,9 +279,21 @@ export interface EmailThreadRecord {
   timestamp: string;
   project_key: string;
   body_summary: string;
+  body_full?: string;
+  thread_id?: string;
+  label_ids?: string[];
+  label_names?: string[];
   is_scope_alert?: boolean;
   allowed_roles: UserRole[];
   url: string;
+}
+
+export interface GmailLabelItem {
+  id: string;
+  name: string;
+  type: 'system' | 'user';
+  messagesTotal?: number;
+  messagesUnread?: number;
 }
 
 export interface ConnectorStatus {
@@ -299,6 +311,9 @@ export interface ConnectorStatus {
     has_token?: boolean;
     repo_full_name?: string;
     user_login?: string;
+    selected_label_ids?: string[];
+    selected_label_names?: string[];
+    user_email?: string;
   };
 }
 

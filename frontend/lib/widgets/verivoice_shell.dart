@@ -364,18 +364,22 @@ class _DesktopSidebar extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 5, vertical: 1),
                           decoration: BoxDecoration(
-                            color: c.status == 'ReauthRequired'
-                                ? VeriVoiceColors.rose50
-                                : VeriVoiceColors.emerald50,
+                            color: c.status == 'Disconnected'
+                                ? Colors.grey.withValues(alpha: 0.15)
+                                : (c.status == 'ReauthRequired'
+                                    ? VeriVoiceColors.rose50
+                                    : VeriVoiceColors.emerald50),
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
                             c.status,
                             style: monoCodeStyle.copyWith(
                               fontSize: 10,
-                              color: c.status == 'ReauthRequired'
-                                  ? VeriVoiceColors.rose700
-                                  : VeriVoiceColors.emerald700,
+                              color: c.status == 'Disconnected'
+                                  ? Colors.grey[700]
+                                  : (c.status == 'ReauthRequired'
+                                      ? VeriVoiceColors.rose700
+                                      : VeriVoiceColors.emerald700),
                             ),
                           ),
                         ),

@@ -119,12 +119,22 @@ class ConnectorConfig {
   final String? email;
   final String? projectKey;
   final bool hasToken;
+  final String? repoFullName;
+  final String? userLogin;
+  final List<String> selectedLabelIds;
+  final List<String> selectedLabelNames;
+  final String? userEmail;
 
   const ConnectorConfig({
     this.host,
     this.email,
     this.projectKey,
     this.hasToken = false,
+    this.repoFullName,
+    this.userLogin,
+    this.selectedLabelIds = const [],
+    this.selectedLabelNames = const [],
+    this.userEmail,
   });
 
   factory ConnectorConfig.fromJson(Map<String, dynamic> json) =>
@@ -133,6 +143,35 @@ class ConnectorConfig {
         email: json['email'] as String?,
         projectKey: json['project_key'] as String?,
         hasToken: json['has_token'] as bool? ?? false,
+        repoFullName: json['repo_full_name'] as String?,
+        userLogin: json['user_login'] as String?,
+        selectedLabelIds: List<String>.from(json['selected_label_ids'] ?? []),
+        selectedLabelNames: List<String>.from(json['selected_label_names'] ?? []),
+        userEmail: json['user_email'] as String?,
+      );
+}
+
+class GmailLabelModel {
+  final String id;
+  final String name;
+  final String type;
+  final int? messagesTotal;
+  final int? messagesUnread;
+
+  const GmailLabelModel({
+    required this.id,
+    required this.name,
+    required this.type,
+    this.messagesTotal,
+    this.messagesUnread,
+  });
+
+  factory GmailLabelModel.fromJson(Map<String, dynamic> json) => GmailLabelModel(
+        id: json['id'] as String,
+        name: json['name'] as String,
+        type: json['type'] as String? ?? 'user',
+        messagesTotal: json['messagesTotal'] as int?,
+        messagesUnread: json['messagesUnread'] as int?,
       );
 }
 
@@ -143,6 +182,7 @@ class ConnectorStatus {
   final String status;
   final String rbacMode;
   final int indexedCount;
+  final String? lastSyncAt;
   final ConnectorConfig? config;
 
   const ConnectorStatus({
@@ -152,6 +192,7 @@ class ConnectorStatus {
     required this.status,
     required this.rbacMode,
     required this.indexedCount,
+    this.lastSyncAt,
     this.config,
   });
 
@@ -163,6 +204,7 @@ class ConnectorStatus {
         status: json['status'] as String,
         rbacMode: json['rbac_mode'] as String? ?? '',
         indexedCount: json['indexed_count'] as int? ?? 0,
+        lastSyncAt: json['last_sync_at'] as String?,
         config: json['config'] != null
             ? ConnectorConfig.fromJson(json['config'] as Map<String, dynamic>)
             : null,

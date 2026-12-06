@@ -108,13 +108,17 @@ export class MemoryEngine {
       });
     }
 
-    // 3. Emails strictly within RBAC
+    // 3. Emails strictly within RBAC (including label-synced Gmail)
     for (const email of this.store.db.emails) {
       if (!canAccessEmail(user, email)) continue;
+      const labelBadge = (email.label_names && email.label_names.length > 0)
+        ? ` [${email.label_names.join(', ')}]`
+        : (email.mailbox ? ` [${email.mailbox}]` : '');
+
       items.push({
         id: email.email_id,
         source_type: 'email',
-        title: email.subject,
+        title: `${email.subject}${labelBadge}`,
         summary: email.body_summary,
         timestamp: email.timestamp,
         project_key: email.project_key,

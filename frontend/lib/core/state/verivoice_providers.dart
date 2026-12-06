@@ -997,6 +997,100 @@ class VeriVoiceController extends Notifier<VeriVoiceState> {
     } catch (_) {}
   }
 
+  // ==================== GMAIL CONNECTOR ACTIONS ====================
+
+  Future<String?> getGmailAuthUrl() async {
+    try {
+      final res = await _api.get('/api/connectors/gmail/auth-url');
+      return res['url'] as String?;
+    } catch (e) {
+      state = state.copyWith(errorBanner: e.toString());
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>> exchangeGmailCode(String code, {String? clientId, String? clientSecret}) async {
+    state = state.copyWith(isProcessing: true, clearError: true);
+    try {
+      final res = await _api.post('/api/connectors/gmail/exchange', {
+        'code': code.trim(),
+        if (clientId != null && clientId.trim().isNotEmpty) 'clientId': clientId.trim(),
+        if (clientSecret != null && clientSecret.trim().isNotEmpty) 'clientSecret': clientSecret.trim(),
+      });
+      await fetchConnectors();
+      state = state.copyWith(isProcessing: false);
+      return {'ok': true, 'userEmail': res['userEmail']};
+    } on ApiException catch (e) {
+      state = state.copyWith(isProcessing: false, errorBanner: e.message);
+      return {'ok': false, 'message': e.message};
+    } catch (e) {
+      state = state.copyWith(isProcessing: false, errorBanner: e.toString());
+      return {'ok': false, 'message': e.toString()};
+    }
+  }
+
+  Future<List<GmailLabelModel>> fetchGmailLabels() async {
+    try {
+      final res = await _api.get('/api/connectors/gmail/labels');
+      final list = ((res['labels'] as List?) ?? [])
+          .map((e) => GmailLabelModel.fromJson(e as Map<String, dynamic>))
+          .toList();
+      return list;
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<Map<String, dynamic>> configureGmailLabels({
+    required List<String> labelIds,
+    List<String>? labelNames,
+  }) async {
+    state = state.copyWith(isProcessing: true, clearError: true);
+    try {
+      final res = await _api.post('/api/connectors/gmail/configure-labels', {
+        'labelIds': labelIds,
+        'labelNames': labelNames ?? labelIds,
+      });
+      await fetchConnectors();
+      await refreshWorkspaceData();
+      state = state.copyWith(isProcessing: false);
+      return {'ok': true, 'message': res['message'] ?? 'Labels configured and synced.'};
+    } on ApiException catch (e) {
+      state = state.copyWith(isProcessing: false, errorBanner: e.message);
+      return {'ok': false, 'message': e.message};
+    } catch (e) {
+      state = state.copyWith(isProcessing: false, errorBanner: e.toString());
+      return {'ok': false, 'message': e.toString()};
+    }
+  }
+
+  Future<Map<String, dynamic>> syncGmail([List<String>? labelIds]) async {
+    state = state.copyWith(isProcessing: true, clearError: true);
+    try {
+      final res = await _api.post('/api/connectors/gmail/sync', {
+        if (labelIds != null) 'labelIds': labelIds,
+      });
+      await refreshWorkspaceData();
+      await fetchConnectors();
+      state = state.copyWith(isProcessing: false);
+      return {'ok': true, 'message': res['message'] ?? 'Gmail synced successfully'};
+    } on ApiException catch (e) {
+      state = state.copyWith(isProcessing: false, errorBanner: e.message);
+      return {'ok': false, 'message': e.message};
+    } catch (e) {
+      state = state.copyWith(isProcessing: false, errorBanner: e.toString());
+      return {'ok': false, 'message': e.toString()};
+    }
+  }
+
+  Future<void> disconnectGmail() async {
+    try {
+      await _api.post('/api/connectors/gmail/disconnect');
+      await fetchConnectors();
+      await refreshWorkspaceData();
+    } catch (_) {}
+  }
+
   Future<void> updateConnectorStatus(String id, String status) async {
     try {
       await _api.put('/api/admin/connectors/$id', {'status': status});

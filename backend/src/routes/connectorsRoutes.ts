@@ -3,6 +3,7 @@ import { VeriVoiceStore } from '../data/store.js';
 import { AuthenticatedRequest, requireAuth, SessionManager } from '../middleware/auth.js';
 import { JiraConnector } from '../connectors/jiraConnector.js';
 import { GitHubConnector } from '../connectors/githubConnector.js';
+import { GmailConnector } from '../connectors/gmailConnector.js';
 import { AnalyticsService } from '../services/analyticsService.js';
 
 export function createConnectorsRouter(
@@ -10,6 +11,7 @@ export function createConnectorsRouter(
   sessionManager: SessionManager,
   jiraConnector: JiraConnector,
   githubConnector: GitHubConnector,
+  gmailConnector: GmailConnector,
   analytics: AnalyticsService,
 ): Router {
   const router = Router();
@@ -336,6 +338,266 @@ export function createConnectorsRouter(
       category: 'AdminChange',
       summary: 'Disconnected GitHub connector',
       sourcesAccessed: ['github'],
+      rbacStatus: 'Allowed',
+      tokenCostEstimate: 0,
+    });
+
+    res.json({ ok: true, connector });
+  });
+
+  // ==================== GMAIL INTEGRATION ROUTES ====================
+
+  // GET /api/connectors/gmail/auth-url - get Google OAuth URL
+  router.get('/gmail/auth-url', auth, (req: AuthenticatedRequest, res) => {
+    try {
+      const state = req.query.state as string || req.currentUser?.user_id;
+      const url = gmailConnector.getAuthUrl(state);
+      res.json({ ok: true, url });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, message: err.message });
+    }
+  });
+
+  // GET /api/connectors/gmail/oauth/callback - handle Google OAuth code redirect
+  router.get('/gmail/oauth/callback', async (req, res) => {
+    const code = req.query.code as string;
+    const error = req.query.error as string;
+
+    if (error || !code) {
+      res.status(400).send(`<html><body><h3>Gmail Authentication Failed: ${error || 'Missing code'}</h3><p>You can close this tab and try again.</p></body></html>`);
+      return;
+    }
+
+    try {
+      const tokenResult = await gmailConnector.exchangeCodeForTokens(code);
+
+      // Persist in secrets store
+      store.saveSecrets({
+        gmail: {
+          accessToken: tokenResult.accessToken,
+          refreshToken: tokenResult.refreshToken,
+          tokenExpiry: Date.now() + (tokenResult.expiresIn - 60) * 1000,
+          userEmail: tokenResult.userEmail,
+        },
+      });
+
+      const connector = store.db.connectors.find((c) => c.id === 'email');
+      if (connector) {
+        connector.status = 'Connected';
+        connector.last_sync_at = new Date().toISOString();
+        connector.config = {
+          ...connector.config,
+          has_token: true,
+          user_email: tokenResult.userEmail,
+        };
+      }
+      store.save();
+
+      res.send(`<html><body>
+        <div style="font-family:sans-serif;padding:32px;text-align:center;">
+          <h2>Gmail Connected Successfully!</h2>
+          <p>Authenticated as <b>${tokenResult.userEmail || 'Google User'}</b>.</p>
+          <p>You can close this window now and return to VeriVoice.</p>
+          <script>
+            if (window.opener) {
+              window.opener.postMessage({ type: 'GMAIL_OAUTH_SUCCESS', email: '${tokenResult.userEmail || ''}' }, '*');
+            }
+            setTimeout(() => window.close(), 2500);
+          </script>
+        </div>
+      </body></html>`);
+    } catch (err: any) {
+      res.status(500).send(`<html><body><h3>OAuth Exchange Error</h3><p>${err.message}</p></body></html>`);
+    }
+  });
+
+  // POST /api/connectors/gmail/exchange - manual exchange code or token from web client
+  router.post('/gmail/exchange', auth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const { code, clientId, clientSecret } = req.body as {
+        code?: string;
+        clientId?: string;
+        clientSecret?: string;
+      };
+
+      if (clientId && clientSecret) {
+        gmailConnector.setConfig({ clientId, clientSecret });
+        store.saveSecrets({
+          gmail: { clientId, clientSecret },
+        });
+      }
+
+      if (!code) {
+        res.status(400).json({ ok: false, message: 'Authorization code is required.' });
+        return;
+      }
+
+      const tokenResult = await gmailConnector.exchangeCodeForTokens(code);
+
+      store.saveSecrets({
+        gmail: {
+          accessToken: tokenResult.accessToken,
+          refreshToken: tokenResult.refreshToken,
+          tokenExpiry: Date.now() + (tokenResult.expiresIn - 60) * 1000,
+          userEmail: tokenResult.userEmail,
+        },
+      });
+
+      const connector = store.db.connectors.find((c) => c.id === 'email');
+      if (connector) {
+        connector.status = 'Connected';
+        connector.last_sync_at = new Date().toISOString();
+        connector.config = {
+          ...connector.config,
+          has_token: true,
+          user_email: tokenResult.userEmail,
+        };
+      }
+      store.save();
+
+      res.json({
+        ok: true,
+        userEmail: tokenResult.userEmail,
+        connector,
+      });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, message: err.message });
+    }
+  });
+
+  // GET /api/connectors/gmail/labels - list available Gmail labels
+  router.get('/gmail/labels', auth, async (_req, res) => {
+    try {
+      const labels = await gmailConnector.getLabels();
+      const currentConfig = gmailConnector.getConfig();
+      res.json({
+        ok: true,
+        labels,
+        selectedLabelIds: currentConfig.selectedLabelIds || [],
+        selectedLabelNames: currentConfig.selectedLabelNames || [],
+      });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, message: err.message });
+    }
+  });
+
+  // POST /api/connectors/gmail/configure-labels - save selected labels and trigger sync
+  router.post('/gmail/configure-labels', auth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const { labelIds, labelNames } = req.body as {
+        labelIds: string[];
+        labelNames?: string[];
+      };
+
+      gmailConnector.setConfig({
+        selectedLabelIds: labelIds || [],
+        selectedLabelNames: labelNames || [],
+      });
+
+      store.saveSecrets({
+        gmail: {
+          selectedLabelIds: labelIds || [],
+          selectedLabelNames: labelNames || [],
+        },
+      });
+
+      const connector = store.db.connectors.find((c) => c.id === 'email');
+      if (connector) {
+        connector.config = {
+          ...connector.config,
+          selected_label_ids: labelIds,
+          selected_label_names: labelNames,
+        };
+      }
+      store.save();
+
+      // Trigger sync immediately with new labels
+      const syncResult = await gmailConnector.syncLabeledEmails(labelIds);
+
+      analytics.recordAuditLog({
+        user: req.currentUser!,
+        category: 'AdminChange',
+        summary: `Updated Gmail sync labels (${(labelNames || labelIds).join(', ')}) - synced ${syncResult.syncedCount} emails`,
+        sourcesAccessed: ['email'],
+        rbacStatus: 'Allowed',
+        tokenCostEstimate: 0,
+      });
+
+      res.json({
+        ok: true,
+        message: `Synced ${syncResult.syncedCount} emails under ${syncResult.labelsSynced.length} labels.`,
+        syncedCount: syncResult.syncedCount,
+        labelsSynced: syncResult.labelsSynced,
+        connector: store.db.connectors.find((c) => c.id === 'email'),
+      });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, message: err.message });
+    }
+  });
+
+  // POST /api/connectors/gmail/sync - sync emails for already configured labels
+  router.post('/gmail/sync', auth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const { labelIds } = req.body as { labelIds?: string[] };
+      const syncResult = await gmailConnector.syncLabeledEmails(labelIds);
+
+      analytics.recordAuditLog({
+        user: req.currentUser!,
+        category: 'Query',
+        summary: `Synced ${syncResult.syncedCount} emails from Gmail labels`,
+        sourcesAccessed: ['email'],
+        rbacStatus: 'Allowed',
+        tokenCostEstimate: 0,
+      });
+
+      res.json({
+        ok: true,
+        message: `Synced ${syncResult.syncedCount} emails across ${syncResult.labelsSynced.length} labels.`,
+        syncedCount: syncResult.syncedCount,
+        labelsSynced: syncResult.labelsSynced,
+        connector: store.db.connectors.find((c) => c.id === 'email'),
+        emails: syncResult.emails,
+      });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, message: err.message });
+    }
+  });
+
+  // POST /api/connectors/gmail/disconnect - disconnect Gmail and clear credentials
+  router.post('/gmail/disconnect', auth, (req: AuthenticatedRequest, res) => {
+    const connector = store.db.connectors.find((c) => c.id === 'email');
+    if (connector) {
+      connector.status = 'Disconnected';
+      connector.indexed_count = 0;
+      delete connector.config;
+    }
+
+    gmailConnector.setConfig({
+      accessToken: '',
+      refreshToken: '',
+      tokenExpiry: 0,
+      userEmail: '',
+      selectedLabelIds: [],
+      selectedLabelNames: [],
+    });
+
+    store.save();
+    store.saveSecrets({
+      gmail: {
+        accessToken: '',
+        refreshToken: '',
+        tokenExpiry: 0,
+        userEmail: '',
+        selectedLabelIds: [],
+        selectedLabelNames: [],
+      },
+    });
+
+    analytics.recordAuditLog({
+      user: req.currentUser!,
+      category: 'AdminChange',
+      summary: 'Disconnected Gmail connector',
+      sourcesAccessed: ['email'],
       rbacStatus: 'Allowed',
       tokenCostEstimate: 0,
     });

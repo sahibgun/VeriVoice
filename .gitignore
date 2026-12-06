@@ -8,6 +8,8 @@ build/
 .env
 *.env
 *.local
+**/data/secrets.json
+secrets.json
 
 # Logs
 npm-debug.log*
