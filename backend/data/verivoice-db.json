@@ -1,0 +1,58 @@
+{
+  "workspace": {
+    "workspace_id": "ws-main-001",
+    "org_name": "VeriVoice Workspace",
+    "gemini_enterprise_project_id": "ge-verivoice-default",
+    "rbac_mode": "GeminiEnterpriseACL",
+    "retention_days": 180,
+    "created_at": "2026-12-06T14:15:55.839Z"
+  },
+  "users": [],
+  "revokedUserIds": [],
+  "sprints": [],
+  "connectors": [
+    {
+      "id": "jira",
+      "name": "Jira Cloud",
+      "provider": "Atlassian Cloud API v3 (OAuth 3LO)",
+      "status": "Disconnected",
+      "rbac_mode": "Gemini Enterprise ACL",
+      "last_sync_at": "2026-12-06T14:15:55.839Z",
+      "indexed_count": 0
+    },
+    {
+      "id": "github",
+      "name": "GitHub Org",
+      "provider": "GitHub Enterprise App (Read-Only Diffs)",
+      "status": "Disconnected",
+      "rbac_mode": "Repo ACL Inherited",
+      "last_sync_at": "2026-12-06T14:15:55.839Z",
+      "indexed_count": 0
+    },
+    {
+      "id": "email",
+      "name": "Email Stream",
+      "provider": "Gmail / Workspace API (Per-User Scoped)",
+      "status": "Disconnected",
+      "rbac_mode": "Strict Mailbox RBAC",
+      "last_sync_at": "2026-12-06T14:15:55.839Z",
+      "indexed_count": 0
+    }
+  ],
+  "glossary": {
+    "glossary_id": "gloss-main-01",
+    "workspace_id": "ws-main-001",
+    "project_key": "PROJ",
+    "terms": [],
+    "updated_at": "2026-12-06T14:15:55.839Z"
+  },
+  "stories": [],
+  "prs": [],
+  "emails": [],
+  "audits": [],
+  "moms": [],
+  "drafts": [],
+  "reports": [],
+  "auditLogs": [],
+  "monthlyCogsUsd": 0
+}
