@@ -1,0 +1,335 @@
+{
+  "workspace": {
+    "workspace_id": "ws-main-001",
+    "org_name": "VeriVoice Workspace",
+    "gemini_enterprise_project_id": "ge-verivoice-default",
+    "rbac_mode": "GeminiEnterpriseACL",
+    "retention_days": 180,
+    "created_at": "2026-12-06T14:15:55.839Z"
+  },
+  "users": [
+    {
+      "user_id": "u-user-04347a42",
+      "workspace_id": "ws-main-001",
+      "sso_subject_id": "email-auth-sahibguns@gmail.com",
+      "name": "Sahibgun",
+      "title": "Product Manager",
+      "email": "sahibguns@gmail.com",
+      "role": "PM",
+      "allowed_projects": [
+        "PROJ"
+      ],
+      "allowed_repos": [
+        "acme/checkout-service",
+        "acme/billing-api"
+      ],
+      "allowed_mailboxes": [
+        "sahibguns@gmail.com"
+      ],
+      "audio_prefs_json": {
+        "commuteMode": false,
+        "autoMuteWithoutHeadset": false,
+        "headsetConnected": false,
+        "silentTextDefault": false,
+        "bargeInSensitivity": "medium"
+      },
+      "active": true
+    }
+  ],
+  "revokedUserIds": [],
+  "sprints": [
+    {
+      "sprint_id": "sprint-jira-1",
+      "name": "Sprint 1",
+      "initiative": "PROJ Core Delivery",
+      "project_key": "PROJ",
+      "date_range_label": "Current Active Sprint",
+      "status": "Active",
+      "total_stories": 4,
+      "verified_pct": 0
+    }
+  ],
+  "connectors": [
+    {
+      "id": "jira",
+      "name": "Jira Cloud",
+      "provider": "Atlassian Cloud API v3 (OAuth 3LO)",
+      "status": "Synced",
+      "rbac_mode": "Gemini Enterprise ACL",
+      "last_sync_at": "2026-12-06T14:44:13.245Z",
+      "indexed_count": 4,
+      "config": {
+        "host": "sahibguns.atlassian.net",
+        "email": "sahibguns@gmail.com",
+        "project_key": "PROJ",
+        "has_token": true
+      }
+    },
+    {
+      "id": "github",
+      "name": "GitHub Org",
+      "provider": "GitHub Enterprise App (Read-Only Diffs)",
+      "status": "Disconnected",
+      "rbac_mode": "Repo ACL Inherited",
+      "last_sync_at": "2026-12-06T14:15:55.839Z",
+      "indexed_count": 0
+    },
+    {
+      "id": "email",
+      "name": "Email Stream",
+      "provider": "Gmail / Workspace API (Per-User Scoped)",
+      "status": "Disconnected",
+      "rbac_mode": "Strict Mailbox RBAC",
+      "last_sync_at": "2026-12-06T14:15:55.839Z",
+      "indexed_count": 0
+    }
+  ],
+  "glossary": {
+    "glossary_id": "gloss-main-01",
+    "workspace_id": "ws-main-001",
+    "project_key": "PROJ",
+    "terms": [],
+    "updated_at": "2026-12-06T14:15:55.839Z"
+  },
+  "stories": [
+    {
+      "issue_key": "PROJ-1",
+      "sprint_id": "sprint-jira-1",
+      "project_key": "PROJ",
+      "title": "Task 1",
+      "subtitle": "Imported from Jira project PROJ",
+      "status": "In Progress",
+      "assignee_name": "Unassigned",
+      "assignee_role": "Contributor",
+      "assignee_initials": "U",
+      "acceptance_criteria": [
+        {
+          "id": "ac-proj-1-1",
+          "text": "Task 1"
+        }
+      ],
+      "jira_url": "https://sahibguns.atlassian.net/browse/PROJ-1",
+      "updated_at": "2026-12-06T20:10:53.135+0530",
+      "updated_ago_label": "Just now"
+    },
+    {
+      "issue_key": "PROJ-2",
+      "sprint_id": "sprint-jira-1",
+      "project_key": "PROJ",
+      "title": "Task 2",
+      "subtitle": "Imported from Jira project PROJ",
+      "status": "In Progress",
+      "assignee_name": "Unassigned",
+      "assignee_role": "Contributor",
+      "assignee_initials": "U",
+      "acceptance_criteria": [
+        {
+          "id": "ac-proj-2-1",
+          "text": "Task 2"
+        }
+      ],
+      "jira_url": "https://sahibguns.atlassian.net/browse/PROJ-2",
+      "updated_at": "2026-12-06T20:10:52.882+0530",
+      "updated_ago_label": "Just now"
+    },
+    {
+      "issue_key": "PROJ-4",
+      "sprint_id": "sprint-jira-1",
+      "project_key": "PROJ",
+      "title": "Subtask 2.1",
+      "subtitle": "Imported from Jira project PROJ",
+      "status": "In Progress",
+      "assignee_name": "Unassigned",
+      "assignee_role": "Contributor",
+      "assignee_initials": "U",
+      "acceptance_criteria": [
+        {
+          "id": "ac-proj-4-1",
+          "text": "Subtask 2.1"
+        }
+      ],
+      "jira_url": "https://sahibguns.atlassian.net/browse/PROJ-4",
+      "updated_at": "2026-12-06T19:44:11.292+0530",
+      "updated_ago_label": "Just now"
+    },
+    {
+      "issue_key": "PROJ-3",
+      "sprint_id": "sprint-jira-1",
+      "project_key": "PROJ",
+      "title": "Task 3",
+      "subtitle": "Imported from Jira project PROJ",
+      "status": "In Progress",
+      "assignee_name": "Unassigned",
+      "assignee_role": "Contributor",
+      "assignee_initials": "U",
+      "acceptance_criteria": [
+        {
+          "id": "ac-proj-3-1",
+          "text": "Task 3"
+        }
+      ],
+      "jira_url": "https://sahibguns.atlassian.net/browse/PROJ-3",
+      "updated_at": "2026-12-06T19:44:10.612+0530",
+      "updated_ago_label": "Just now"
+    }
+  ],
+  "prs": [],
+  "emails": [],
+  "audits": [],
+  "moms": [],
+  "drafts": [],
+  "reports": [],
+  "auditLogs": [
+    {
+      "log_id": "log-94d2bc05",
+      "workspace_id": "ws-main-001",
+      "user_id": "u-user-04347a42",
+      "user_email": "sahibguns@gmail.com",
+      "user_role": "PM",
+      "action_category": "Query",
+      "summary": "Synced 4 stories from Jira project PROJ",
+      "sources_accessed": [
+        "jira"
+      ],
+      "rbac_status": "Allowed",
+      "token_cost_estimate": 0,
+      "timestamp": "2026-12-06T14:44:13.247Z"
+    },
+    {
+      "log_id": "log-3c9e23e3",
+      "workspace_id": "ws-main-001",
+      "user_id": "u-user-04347a42",
+      "user_email": "sahibguns@gmail.com",
+      "user_role": "PM",
+      "action_category": "AdminChange",
+      "summary": "Configured Jira Cloud connector for host sahibguns.atlassian.net (Sahibgun Singh)",
+      "sources_accessed": [
+        "jira"
+      ],
+      "rbac_status": "Allowed",
+      "token_cost_estimate": 0,
+      "timestamp": "2026-12-06T14:42:20.531Z"
+    },
+    {
+      "log_id": "log-469b58cb",
+      "workspace_id": "ws-main-001",
+      "user_id": "u-user-04347a42",
+      "user_email": "sahibguns@gmail.com",
+      "user_role": "PM",
+      "action_category": "Query",
+      "summary": "Synced 4 stories from Jira project PROJ",
+      "sources_accessed": [
+        "jira"
+      ],
+      "rbac_status": "Allowed",
+      "token_cost_estimate": 0,
+      "timestamp": "2026-12-06T14:42:18.872Z"
+    },
+    {
+      "log_id": "log-7d7b4811",
+      "workspace_id": "ws-main-001",
+      "user_id": "u-user-04347a42",
+      "user_email": "sahibguns@gmail.com",
+      "user_role": "PM",
+      "action_category": "AdminChange",
+      "summary": "Configured Jira Cloud connector for host sahibguns.atlassian.net (Sahibgun Singh)",
+      "sources_accessed": [
+        "jira"
+      ],
+      "rbac_status": "Allowed",
+      "token_cost_estimate": 0,
+      "timestamp": "2026-12-06T14:42:18.382Z"
+    },
+    {
+      "log_id": "log-8fcf8e2b",
+      "workspace_id": "ws-main-001",
+      "user_id": "u-user-04347a42",
+      "user_email": "sahibguns@gmail.com",
+      "user_role": "PM",
+      "action_category": "Query",
+      "summary": "Synced 4 stories from Jira project PROJ",
+      "sources_accessed": [
+        "jira"
+      ],
+      "rbac_status": "Allowed",
+      "token_cost_estimate": 0,
+      "timestamp": "2026-12-06T14:42:03.978Z"
+    },
+    {
+      "log_id": "log-96dee9e6",
+      "workspace_id": "ws-main-001",
+      "user_id": "u-user-04347a42",
+      "user_email": "sahibguns@gmail.com",
+      "user_role": "PM",
+      "action_category": "AdminChange",
+      "summary": "Configured Jira Cloud connector for host sahibguns.atlassian.net (Sahibgun Singh)",
+      "sources_accessed": [
+        "jira"
+      ],
+      "rbac_status": "Allowed",
+      "token_cost_estimate": 0,
+      "timestamp": "2026-12-06T14:42:03.501Z"
+    },
+    {
+      "log_id": "log-2145cf18",
+      "workspace_id": "ws-main-001",
+      "user_id": "u-user-04347a42",
+      "user_email": "sahibguns@gmail.com",
+      "user_role": "PM",
+      "action_category": "Query",
+      "summary": "Synced 4 stories from Jira project PROJ",
+      "sources_accessed": [
+        "jira"
+      ],
+      "rbac_status": "Allowed",
+      "token_cost_estimate": 0,
+      "timestamp": "2026-12-06T14:39:52.571Z"
+    },
+    {
+      "log_id": "log-063b446f",
+      "workspace_id": "ws-main-001",
+      "user_id": "u-user-04347a42",
+      "user_email": "sahibguns@gmail.com",
+      "user_role": "PM",
+      "action_category": "AdminChange",
+      "summary": "Configured Jira Cloud connector for host https://sahibguns.atlassian.net/ (Sahibgun Singh)",
+      "sources_accessed": [
+        "jira"
+      ],
+      "rbac_status": "Allowed",
+      "token_cost_estimate": 0,
+      "timestamp": "2026-12-06T14:39:51.981Z"
+    },
+    {
+      "log_id": "log-79f5605e",
+      "workspace_id": "ws-main-001",
+      "user_id": "u-user-04347a42",
+      "user_email": "sahibguns@gmail.com",
+      "user_role": "PM",
+      "action_category": "AdminChange",
+      "summary": "Configured Jira Cloud connector for host https://sahibguns.atlassian.net/ (Sahibgun Singh)",
+      "sources_accessed": [
+        "jira"
+      ],
+      "rbac_status": "Allowed",
+      "token_cost_estimate": 0,
+      "timestamp": "2026-12-06T14:31:32.454Z"
+    },
+    {
+      "log_id": "log-380e05d3",
+      "workspace_id": "ws-main-001",
+      "user_id": "u-user-04347a42",
+      "user_email": "sahibguns@gmail.com",
+      "user_role": "PM",
+      "action_category": "AdminChange",
+      "summary": "Configured Jira Cloud connector for host https://sahibguns.atlassian.net/ (Sahibgun Singh)",
+      "sources_accessed": [
+        "jira"
+      ],
+      "rbac_status": "Allowed",
+      "token_cost_estimate": 0,
+      "timestamp": "2026-12-06T14:30:40.784Z"
+    }
+  ],
+  "monthlyCogsUsd": 0
+}

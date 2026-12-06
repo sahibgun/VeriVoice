@@ -48,7 +48,7 @@ export function createVeriVoiceApp(persistPath) {
             };
         }
     }
-    const auditEngine = new AuditEngine(store, gemini, analytics);
+    const auditEngine = new AuditEngine(store, gemini, analytics, jiraConnector);
     const memoryEngine = new MemoryEngine(store, gemini, analytics);
     const momEngine = new MomEngine(store, gemini, analytics);
     const writeExecutor = new WriteExecutor(store, analytics);

@@ -49,7 +49,7 @@ export class VoiceOrchestrator {
                 ack: `Inspecting Jira acceptance criteria and linked GitHub PR for ${key}...`,
             };
         }
-        if (/\b(audit|sprint|checkout stories|marked done|verify stories)\b/i.test(trimmed)) {
+        if (/\b(audit|sprint|standup|cutoff|checkout stories|marked done|verify stories|sprint status)\b/i.test(trimmed)) {
             const activeSprint = this.store.db.sprints.find((s) => s.status === 'Active') || this.store.db.sprints[0];
             const sprintName = activeSprint?.name || 'Active Sprint';
             return {
@@ -76,9 +76,11 @@ export class VoiceOrchestrator {
         const headsetConnected = opts?.headsetConnected ?? user.audio_prefs_json.headsetConnected;
         const privacyMuted = user.audio_prefs_json.autoMuteWithoutHeadset && !headsetConnected;
         if (intent === 'voice_note_mom') {
+            const jiraConn = this.store.db.connectors.find((c) => c.id === 'jira');
+            const targetProjectKey = jiraConn?.config?.project_key || this.store.db.stories[0]?.project_key || 'PROJ';
             const result = await this.momEngine.processDictation(user, {
                 transcript: query,
-                projectKey: 'PROJ',
+                projectKey: targetProjectKey,
             });
             return {
                 intent,
@@ -92,6 +94,17 @@ export class VoiceOrchestrator {
         }
         if (intent === 'audit_story' && issueKey) {
             const res = await this.auditEngine.runStoryAudit(user, issueKey);
+            if (res.status === 'not_found') {
+                return {
+                    intent,
+                    acknowledgment: ack,
+                    spoken_brief: `Story ${issueKey} was not found in your connected Jira board or workspace. You can sync latest issues in Sprint Audits or Settings.`,
+                    card_type: 'verification',
+                    payload: { not_found: true, message: res.message, issue_key: issueKey },
+                    privacy_muted: privacyMuted,
+                    latency_ms: Date.now() - startMs,
+                };
+            }
             if (res.status === 'permission_denied') {
                 return {
                     intent,
@@ -116,9 +129,35 @@ export class VoiceOrchestrator {
             };
         }
         if (intent === 'audit_sprint') {
-            const doneStories = this.store.db.stories.filter((s) => s.sprint_id === 'sprint-14' && s.status === 'Done' && s.issue_key !== 'PROJ-425');
+            const activeSprint = this.store.db.sprints.find((s) => s.status === 'Active') ||
+                this.store.db.sprints[0];
+            let candidateStories = activeSprint
+                ? this.store.db.stories.filter((s) => s.sprint_id === activeSprint.sprint_id ||
+                    s.project_key === activeSprint.project_key)
+                : this.store.db.stories;
+            if (candidateStories.length === 0) {
+                candidateStories = this.store.db.stories;
+            }
+            if (candidateStories.length === 0) {
+                return {
+                    intent,
+                    acknowledgment: ack,
+                    spoken_brief: 'No Jira stories are currently synced in your workspace. Connect your Jira board in Settings or trigger a sync to audit your active sprint.',
+                    card_type: 'sprint_summary',
+                    payload: {
+                        audits: [],
+                        summary: { verifiedCount: 0, partialCount: 0, mismatchCount: 0, unlinkedCount: 0 },
+                    },
+                    privacy_muted: privacyMuted,
+                    latency_ms: Date.now() - startMs,
+                };
+            }
+            const doneStories = candidateStories.filter((s) => s.status === 'Done' ||
+                s.status === 'Closed' ||
+                s.status === 'Resolved');
+            const storiesToAudit = (doneStories.length > 0 ? doneStories : candidateStories).slice(0, 5);
             const audits = [];
-            for (const s of doneStories.slice(0, 3)) {
+            for (const s of storiesToAudit) {
                 const r = await this.auditEngine.runStoryAudit(user, s.issue_key);
                 if (r.audit)
                     audits.push(r.audit);
@@ -126,12 +165,38 @@ export class VoiceOrchestrator {
             const verifiedCount = audits.filter((a) => a.verdict === 'Verified').length;
             const partialCount = audits.filter((a) => a.verdict === 'Partial').length;
             const mismatchCount = audits.filter((a) => a.verdict === 'Mismatch').length;
+            const unlinkedCount = audits.filter((a) => a.verdict === 'Unlinked' || a.verdict === 'NeedsReview').length;
+            const sprintName = activeSprint?.name || 'Active Sprint';
+            const statusNote = doneStories.length > 0 ? 'marked Done' : 'in sprint';
+            // Find any critical findings to call out dynamically
+            const flagged = audits.find((a) => a.verdict === 'Mismatch' ||
+                a.verdict === 'Partial' ||
+                a.verdict === 'Unlinked');
+            let findingDetail = '';
+            if (flagged) {
+                if (flagged.verdict === 'Mismatch') {
+                    findingDetail = ` ${flagged.jira_issue_key} has a mismatch: ${flagged.summary_headline}.`;
+                }
+                else if (flagged.verdict === 'Partial') {
+                    findingDetail = ` ${flagged.jira_issue_key} is partially met: ${flagged.summary_headline}.`;
+                }
+                else if (flagged.verdict === 'Unlinked') {
+                    findingDetail = ` ${flagged.jira_issue_key} has no linked GitHub PR.`;
+                }
+            }
+            else if (audits.length > 0 && verifiedCount === audits.length) {
+                findingDetail = ' All audited stories have met acceptance criteria.';
+            }
+            const spoken_brief = `Audited ${audits.length} ${sprintName} stories ${statusNote}: ${verifiedCount} Verified, ${partialCount} Partial, ${mismatchCount} Mismatch, and ${unlinkedCount} needing review.${findingDetail}`;
             return {
                 intent,
                 acknowledgment: ack,
-                spoken_brief: `Audited ${audits.length} Sprint 14 stories marked Done: ${verifiedCount} Verified, ${partialCount} Partial, and ${mismatchCount} Mismatch. PROJ-412 is missing max-attempt 503 fallback in PR #412.`,
+                spoken_brief,
                 card_type: 'sprint_summary',
-                payload: { audits, summary: { verifiedCount, partialCount, mismatchCount } },
+                payload: {
+                    audits,
+                    summary: { verifiedCount, partialCount, mismatchCount, unlinkedCount },
+                },
                 privacy_muted: privacyMuted,
                 latency_ms: Date.now() - startMs,
             };

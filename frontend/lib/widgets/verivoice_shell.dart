@@ -64,6 +64,14 @@ class _VeriVoiceShellState extends ConsumerState<VeriVoiceShell> {
                         children: [
                           _DesktopTopBar(
                             user: user,
+                            activeSprintName: state.sprints.isNotEmpty
+                                ? state.sprints
+                                    .firstWhere(
+                                      (s) => s.sprintId == state.activeSprintId,
+                                      orElse: () => state.sprints.first,
+                                    )
+                                    .name
+                                : 'Active Sprint',
                             searchController: _topSearchCtrl,
                             onSearchSubmit: (q) {
                               if (q.trim().isNotEmpty) {
@@ -102,7 +110,7 @@ class _VeriVoiceShellState extends ConsumerState<VeriVoiceShell> {
                                   .name
                                   .split(':')
                                   .first
-                              : 'Sprint 14',
+                              : 'Active Sprint',
                           onOpenSettings: () =>
                               notifier.navigateTo(AppSection.settings),
                           onSignOut: () => notifier.signOut(),
@@ -464,6 +472,7 @@ class _NavTile extends StatelessWidget {
 
 class _DesktopTopBar extends StatelessWidget {
   final UserProfile user;
+  final String activeSprintName;
   final TextEditingController searchController;
   final void Function(String) onSearchSubmit;
   final VoidCallback onSignOut;
@@ -471,6 +480,7 @@ class _DesktopTopBar extends StatelessWidget {
 
   const _DesktopTopBar({
     required this.user,
+    required this.activeSprintName,
     required this.searchController,
     required this.onSearchSubmit,
     required this.onSignOut,
@@ -495,22 +505,12 @@ class _DesktopTopBar extends StatelessWidget {
           const Icon(Icons.view_kanban_outlined,
               size: 18, color: VeriVoiceColors.outline),
           const SizedBox(width: 8),
-          const Text(
-            'Sprint 14',
-            style: TextStyle(
-                fontSize: 13, color: VeriVoiceColors.onSurfaceVariant),
-          ),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 6),
-            child: Text('/', style: TextStyle(color: VeriVoiceColors.outline)),
-          ),
-          const Text(
-            'Checkout & Auth',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: VeriVoiceColors.onSurface,
-            ),
+          Text(
+            activeSprintName,
+            style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: VeriVoiceColors.onSurface),
           ),
           const SizedBox(width: 14),
           Container(

@@ -63,9 +63,11 @@ class StoryDetailScreen extends ConsumerWidget {
                     children: [
                       InkWell(
                         onTap: notifier.closeStoryDetail,
-                        child: const Text(
-                          '← Sprint 14',
-                          style: TextStyle(
+                        child: Text(
+                          state.sprints.isNotEmpty
+                              ? '← ${state.sprints.firstWhere((s) => s.sprintId == state.activeSprintId, orElse: () => state.sprints.first).name.split(':').first}'
+                              : '← Sprint',
+                          style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: VeriVoiceColors.primaryContainer,

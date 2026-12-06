@@ -61,11 +61,20 @@ class _VoiceHubScreenState extends ConsumerState<VoiceHubScreen> {
               ),
               Row(
                 children: [
-                  const Icon(Icons.sync,
-                      size: 14, color: VeriVoiceColors.primaryContainer),
+                  Icon(
+                    state.connectors.any((c) => c.status == 'connected')
+                        ? Icons.sync
+                        : Icons.sync_disabled,
+                    size: 14,
+                    color: state.connectors.any((c) => c.status == 'connected')
+                        ? VeriVoiceColors.primaryContainer
+                        : VeriVoiceColors.outline,
+                  ),
                   const SizedBox(width: 5),
                   Text(
-                    'Jira & GitHub in sync',
+                    state.connectors.any((c) => c.status == 'connected')
+                        ? 'Jira Cloud in sync'
+                        : 'Connect Jira to sync',
                     style: monoCodeStyle.copyWith(
                       fontSize: 11,
                       color: VeriVoiceColors.onSurfaceVariant,
@@ -95,10 +104,11 @@ class _VoiceHubScreenState extends ConsumerState<VoiceHubScreen> {
                     Expanded(
                       child: TextField(
                         controller: _inputCtrl,
-                        decoration: const InputDecoration(
-                          hintText:
-                              'Ask by voice or silent text (e.g. "Audit PROJ-412", "Why did we choose Kafka?", or dictate a meeting note)...',
-                          prefixIcon: Icon(Icons.record_voice_over_outlined),
+                        decoration: InputDecoration(
+                          hintText: state.audits.isNotEmpty
+                              ? 'Ask by voice or silent text (e.g. "Audit ${state.audits.first.jiraIssueKey}", "What\'s blocking sprint cutoff?", or dictate a meeting note)...'
+                              : 'Ask by voice or silent text (e.g. "Audit active sprint", "Check sprint status", or dictate a meeting note)...',
+                          prefixIcon: const Icon(Icons.record_voice_over_outlined),
                         ),
                         onSubmitted: (val) {
                           if (val.trim().isNotEmpty) {
@@ -126,10 +136,15 @@ class _VoiceHubScreenState extends ConsumerState<VoiceHubScreen> {
                       FilledButton.tonalIcon(
                         onPressed: () {
                           if (state.isListening) {
+                            final defaultQuery = state.audits.isNotEmpty
+                                ? 'Audit ${state.audits.first.jiraIssueKey}'
+                                : (state.sprints.isNotEmpty
+                                    ? 'Audit ${state.sprints.first.name}'
+                                    : 'Check sprint status');
                             notifier.stopPushToTalkAndExecute(
                               manualFallbackText: _inputCtrl.text.trim().isNotEmpty
                                   ? _inputCtrl.text.trim()
-                                  : 'Audit PROJ-412',
+                                  : defaultQuery,
                             );
                           } else {
                             notifier.startPushToTalk();
@@ -168,28 +183,41 @@ class _VoiceHubScreenState extends ConsumerState<VoiceHubScreen> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    _QuickPromptChip(
-                      label: 'Audit Sprint 14 Done stories',
-                      onTap: () => notifier.submitVoiceOrTextQuery(
-                        'Audit the checkout stories marked Done in Sprint 14',
+                    if (state.sprints.isNotEmpty)
+                      _QuickPromptChip(
+                        label: 'Audit ${state.sprints.first.name}',
+                        onTap: () => notifier.submitVoiceOrTextQuery(
+                          'Audit the checkout stories marked Done in ${state.sprints.first.name}',
+                        ),
+                      )
+                    else
+                      _QuickPromptChip(
+                        label: 'Check Sprint Status',
+                        onTap: () => notifier.submitVoiceOrTextQuery(
+                          'What is the status of our active sprint?',
+                        ),
                       ),
-                    ),
-                    _QuickPromptChip(
-                      label: 'What\'s blocking PROJ-412?',
-                      onTap: () => notifier.submitVoiceOrTextQuery(
-                        "What's blocking PROJ-412 before sprint cutoff?",
+                    if (state.audits.isNotEmpty) ...[
+                      _QuickPromptChip(
+                        label: 'What\'s blocking ${state.audits.first.jiraIssueKey}?',
+                        onTap: () => notifier.submitVoiceOrTextQuery(
+                          "What's blocking ${state.audits.first.jiraIssueKey} before sprint cutoff?",
+                        ),
                       ),
-                    ),
-                    _QuickPromptChip(
-                      label: 'Audit PROJ-204 (Unlinked PR)',
-                      onTap: () => notifier.submitVoiceOrTextQuery(
-                        'Audit PROJ-204',
-                      ),
-                    ),
+                      if (state.audits.length > 1)
+                        _QuickPromptChip(
+                          label: 'Audit ${state.audits[1].jiraIssueKey}',
+                          onTap: () => notifier.submitVoiceOrTextQuery(
+                            'Audit ${state.audits[1].jiraIssueKey}',
+                          ),
+                        ),
+                    ],
                     _QuickPromptChip(
                       label: 'Dictate Post-Call Note',
                       onTap: () => notifier.submitVoiceOrTextQuery(
-                        'Just stepped out of client sync. Agreed to add retry circuit breaker to PROJ-412 before Friday UAT and email David about PR 418.',
+                        state.audits.isNotEmpty
+                            ? 'Stepped out of team sync. Agreed to review ${state.audits.first.jiraIssueKey} before Friday demo.'
+                            : 'Stepped out of client sync. Discussed sprint commitments and deliverables.',
                       ),
                     ),
                   ],
@@ -368,15 +396,15 @@ class _DefaultGlanceableVoiceAuditCard extends StatelessWidget {
             color: VeriVoiceColors.surfaceLow,
             borderRadius: BorderRadius.circular(10),
           ),
-          child: const Row(
+          child: Row(
             children: [
-              Icon(Icons.record_voice_over,
+              const Icon(Icons.record_voice_over,
                   size: 18, color: VeriVoiceColors.primaryContainer),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '“What’s blocking PROJ-412 before sprint cutoff?”',
-                  style: TextStyle(fontSize: 14, fontStyle: FontStyle.italic),
+                  '“Audit ${audit.jiraIssueKey}: ${audit.storyTitle}”',
+                  style: const TextStyle(fontSize: 14, fontStyle: FontStyle.italic),
                 ),
               ),
             ],

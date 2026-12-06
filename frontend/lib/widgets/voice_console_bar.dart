@@ -74,9 +74,10 @@ class _VoiceConsoleBarState extends ConsumerState<VoiceConsoleBar> {
                     ..text = state.liveTranscript.isNotEmpty
                         ? state.liveTranscript
                         : _fallbackCtrl.text,
-                  decoration: const InputDecoration(
-                    hintText:
-                        'Speak or edit noisy-audio transcript (e.g. "Audit PROJ-412")...',
+                  decoration: InputDecoration(
+                    hintText: state.audits.isNotEmpty
+                        ? 'Speak or edit noisy-audio transcript (e.g. "Audit ${state.audits.first.jiraIssueKey}")...'
+                        : 'Speak or edit noisy-audio transcript (e.g. "Check sprint status")...',
                     isDense: true,
                   ),
                 ),
@@ -92,9 +93,14 @@ class _VoiceConsoleBarState extends ConsumerState<VoiceConsoleBar> {
                     const SizedBox(width: 8),
                     FilledButton(
                       onPressed: () {
+                        final defaultQuery = state.audits.isNotEmpty
+                            ? 'Audit ${state.audits.first.jiraIssueKey}'
+                            : (state.sprints.isNotEmpty
+                                ? 'Audit ${state.sprints.first.name}'
+                                : 'Check sprint status');
                         final txt = _fallbackCtrl.text.trim().isNotEmpty
                             ? _fallbackCtrl.text.trim()
-                            : 'Audit the checkout stories marked Done in Sprint 14';
+                            : defaultQuery;
                         _fallbackCtrl.clear();
                         notifier.stopPushToTalkAndExecute(
                             manualFallbackText: txt);
@@ -199,9 +205,14 @@ class _VoiceConsoleBarState extends ConsumerState<VoiceConsoleBar> {
                   borderRadius: BorderRadius.circular(999),
                   onTap: () {
                     if (state.isListening) {
+                      final defaultQuery = state.audits.isNotEmpty
+                          ? 'Audit ${state.audits.first.jiraIssueKey}'
+                          : (state.sprints.isNotEmpty
+                              ? 'Audit ${state.sprints.first.name}'
+                              : 'Check sprint status');
                       final txt = _fallbackCtrl.text.trim().isNotEmpty
                           ? _fallbackCtrl.text.trim()
-                          : 'Audit PROJ-412';
+                          : defaultQuery;
                       _fallbackCtrl.clear();
                       notifier.stopPushToTalkAndExecute(
                           manualFallbackText: txt);
@@ -300,6 +311,9 @@ class _VoiceConsoleBarState extends ConsumerState<VoiceConsoleBar> {
 }
 
 Future<void> openSilentTextDialog(BuildContext context, WidgetRef ref) async {
+  final state = ref.read(verivoiceProvider);
+  final firstKey = state.audits.firstOrNull?.jiraIssueKey;
+  final firstSprint = state.sprints.firstOrNull?.name;
   final ctrl = TextEditingController();
   await showDialog<void>(
     context: context,
@@ -314,9 +328,10 @@ Future<void> openSilentTextDialog(BuildContext context, WidgetRef ref) async {
             TextField(
               controller: ctrl,
               autofocus: true,
-              decoration: const InputDecoration(
-                hintText:
-                    'e.g. "Audit PROJ-412" or "Why did we migrate to Kafka?"',
+              decoration: InputDecoration(
+                hintText: firstKey != null
+                    ? 'e.g. "Audit $firstKey" or "Check sprint status"'
+                    : 'e.g. "Check sprint status" or "Dictate post-call note"',
               ),
               onSubmitted: (val) {
                 if (val.trim().isNotEmpty) {
@@ -331,22 +346,31 @@ Future<void> openSilentTextDialog(BuildContext context, WidgetRef ref) async {
               spacing: 6,
               runSpacing: 6,
               children: [
+                if (firstKey != null)
+                  ActionChip(
+                    label: Text('Audit $firstKey'),
+                    onPressed: () {
+                      ctrl.text = 'Audit $firstKey';
+                    },
+                  ),
+                if (firstSprint != null)
+                  ActionChip(
+                    label: Text('Audit $firstSprint'),
+                    onPressed: () {
+                      ctrl.text = 'Audit the checkout stories marked Done in $firstSprint';
+                    },
+                  )
+                else
+                  ActionChip(
+                    label: const Text('Check Sprint Status'),
+                    onPressed: () {
+                      ctrl.text = 'What is the status of our active sprint?';
+                    },
+                  ),
                 ActionChip(
-                  label: const Text('Audit PROJ-412'),
+                  label: const Text('Dictate Post-Call Note'),
                   onPressed: () {
-                    ctrl.text = 'Audit PROJ-412';
-                  },
-                ),
-                ActionChip(
-                  label: const Text('Audit Sprint 14'),
-                  onPressed: () {
-                    ctrl.text = 'Audit the checkout stories marked Done in Sprint 14';
-                  },
-                ),
-                ActionChip(
-                  label: const Text('OAuth signoff history'),
-                  onPressed: () {
-                    ctrl.text = 'Why did we choose the 15-minute OAuth grace window?';
+                    ctrl.text = 'Stepped out of team sync. Action items recorded.';
                   },
                 ),
               ],

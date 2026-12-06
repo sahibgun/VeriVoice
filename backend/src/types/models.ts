@@ -227,7 +227,7 @@ export interface JiraStoryRecord {
   project_key: string;
   title: string;
   subtitle: string;
-  status: 'Done' | 'Ready for QA' | 'In Progress';
+  status: 'Done' | 'Ready for QA' | 'In Progress' | 'To Do' | 'Closed' | 'Resolved' | string;
   assignee_name: string;
   assignee_role: string;
   assignee_initials: string;

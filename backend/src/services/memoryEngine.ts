@@ -55,11 +55,41 @@ export class MemoryEngine {
         id: story.issue_key,
         source_type: 'jira',
         title: `${story.issue_key}: ${story.title}`,
-        summary: `${story.subtitle} (Status: ${story.status}, Assignee: ${story.assignee_name})`,
+        summary: `${story.subtitle} (Status: ${story.status}, Assignee: ${story.assignee_name}, Acceptance Criteria: ${story.acceptance_criteria.map((a) => a.text).join('; ') || 'None'})`,
         timestamp: story.updated_at,
         project_key: story.project_key,
         url: story.jira_url,
         author_or_sender: story.assignee_name,
+      });
+    }
+
+    // 1b. Synced Jira Sprints within RBAC
+    for (const sprint of this.store.db.sprints) {
+      if (!canAccessJiraProject(user, sprint.project_key)) continue;
+      items.push({
+        id: sprint.sprint_id,
+        source_type: 'jira',
+        title: `Sprint ${sprint.name} (${sprint.status})`,
+        summary: `Active Jira Sprint for project ${sprint.project_key}. Initiative: ${sprint.initiative}. Schedule: ${sprint.date_range_label}.`,
+        timestamp: new Date().toISOString(),
+        project_key: sprint.project_key,
+        url: `#sprint/${sprint.sprint_id}`,
+        author_or_sender: 'Jira Sprint',
+      });
+    }
+
+    // 1c. Connected Jira status
+    const jiraConn = this.store.db.connectors.find((c) => c.id === 'jira');
+    if (jiraConn) {
+      items.push({
+        id: 'jira-integration',
+        source_type: 'jira',
+        title: `Jira Cloud Connector (${jiraConn.status})`,
+        summary: `Jira connector host ${jiraConn.config?.host || 'not configured'}, target project ${jiraConn.config?.project_key || 'none'}, indexed ${jiraConn.indexed_count || 0} stories. Last sync: ${jiraConn.last_sync_at || 'Never'}.`,
+        timestamp: jiraConn.last_sync_at || new Date().toISOString(),
+        project_key: jiraConn.config?.project_key || 'PROJ',
+        url: '#connectors',
+        author_or_sender: 'System Integrations',
       });
     }
 
@@ -115,7 +145,7 @@ export class MemoryEngine {
     if (filters?.search?.trim()) {
       const terms = filters.search.toLowerCase().split(/\s+/).filter(Boolean);
       filtered = filtered.filter((i) => {
-        const hay = `${i.id} ${i.title} ${i.summary} ${i.author_or_sender}`.toLowerCase();
+        const hay = `${i.id} ${i.source_type} ${i.project_key} ${i.title} ${i.summary} ${i.author_or_sender}`.toLowerCase();
         return terms.some((t) => hay.includes(t));
       });
     }
@@ -136,7 +166,7 @@ export class MemoryEngine {
 
     const scored = timeline
       .map((item) => {
-        const text = `${item.id} ${item.title} ${item.summary} ${item.author_or_sender}`.toLowerCase();
+        const text = `${item.id} ${item.source_type} ${item.project_key} ${item.title} ${item.summary} ${item.author_or_sender}`.toLowerCase();
         const score = qTokens.reduce(
           (acc, tok) => acc + (text.includes(tok) ? 1 : 0),
           0,
@@ -147,7 +177,13 @@ export class MemoryEngine {
       .sort((a, b) => b.score - a.score)
       .slice(0, 6);
 
-    if (scored.length === 0) {
+    // If query has general keywords like jira, sprint, status, board, and specific token matches were low, include latest items
+    let retrievedItems = scored.map((s) => s.item);
+    if (retrievedItems.length === 0 && /\b(jira|sprint|board|issue|issues|story|stories|task|tasks|project|status)\b/i.test(question)) {
+      retrievedItems = timeline.slice(0, 5);
+    }
+
+    if (retrievedItems.length === 0) {
       this.analytics.recordAuditLog({
         user,
         category: 'Query',
@@ -169,7 +205,6 @@ export class MemoryEngine {
       };
     }
 
-    const retrievedItems = scored.map((s) => s.item);
     const retrievedCitations: Citation[] = retrievedItems.map((i) => ({
       source_type: i.source_type,
       id: i.id,

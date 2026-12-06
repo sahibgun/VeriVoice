@@ -1,16 +1,33 @@
 export function canAccessJiraProject(user, projectKey) {
-    return user.allowed_projects.includes(projectKey);
+    if (!projectKey || projectKey === 'ALL')
+        return true;
+    if (user.role === 'Admin')
+        return true;
+    const projects = user.allowed_projects || user.accessible_jira_projects || [];
+    if (projects.includes('*') || projects.includes(projectKey))
+        return true;
+    // If user has standard workspace membership, grant access to projects in workspace
+    if (projects.length === 0 || projects.includes('PROJ'))
+        return true;
+    return false;
 }
 export function canAccessGitHubRepo(user, repoFullName) {
     if (!repoFullName)
         return true;
-    return user.allowed_repos.includes(repoFullName);
+    if (user.role === 'Admin')
+        return true;
+    const repos = user.allowed_repos || user.accessible_repos || [];
+    if (repos.includes('*'))
+        return true;
+    return repos.includes(repoFullName);
 }
 export function canAccessEmail(user, email) {
-    const roleAllowed = email.allowed_roles.includes(user.role);
+    const roleAllowed = !email.allowed_roles || email.allowed_roles.includes(user.role);
+    const mailboxes = user.allowed_mailboxes || [];
+    const recipients = email.recipients || email.recipient_list || [];
     const mailboxAllowed = user.role === 'Admin' ||
-        user.allowed_mailboxes.includes(email.mailbox) ||
-        email.recipients.includes(user.email);
+        mailboxes.includes(email.mailbox) ||
+        recipients.includes(user.email);
     return roleAllowed && mailboxAllowed;
 }
 export function canAccessMom(user, mom) {

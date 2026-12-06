@@ -5,18 +5,56 @@ export class AuditEngine {
     store;
     gemini;
     analytics;
-    constructor(store, gemini, analytics) {
+    jiraConnector;
+    constructor(store, gemini, analytics, jiraConnector) {
         this.store = store;
         this.gemini = gemini;
         this.analytics = analytics;
+        this.jiraConnector = jiraConnector;
     }
     async runStoryAudit(user, issueKey, overridePrNumber) {
         const startMs = Date.now();
-        const story = this.store.db.stories.find((s) => s.issue_key.toUpperCase() === issueKey.toUpperCase());
+        let story = this.store.db.stories.find((s) => s.issue_key.toUpperCase() === issueKey.toUpperCase());
+        // If story is not in local cache, attempt live fetch from connected Jira Cloud
+        if (!story && this.jiraConnector?.isLiveConfigured()) {
+            try {
+                const liveStory = await this.jiraConnector.getStory(issueKey);
+                if (liveStory && liveStory.issueKey) {
+                    const projectKey = liveStory.issueKey.split('-')[0].toUpperCase();
+                    const activeSprint = this.store.db.sprints.find((s) => s.status === 'Active') ||
+                        this.store.db.sprints[0];
+                    const newStoryRecord = {
+                        issue_key: liveStory.issueKey,
+                        sprint_id: activeSprint?.sprint_id || `sprint-${projectKey.toLowerCase()}-active`,
+                        project_key: projectKey,
+                        title: liveStory.summary || issueKey,
+                        subtitle: liveStory.description?.slice(0, 100) ||
+                            `Synced from Jira project ${projectKey}`,
+                        status: liveStory.status || 'Open',
+                        assignee_name: liveStory.assignee?.name || 'Unassigned',
+                        assignee_role: 'Contributor',
+                        assignee_initials: (liveStory.assignee?.name?.slice(0, 2) || 'UN').toUpperCase(),
+                        acceptance_criteria: liveStory.acceptanceCriteria.map((text, idx) => ({
+                            id: `AC-${idx + 1}`,
+                            text,
+                        })),
+                        jira_url: `https://${this.jiraConnector.getConfig()?.host || 'atlassian.net'}/browse/${liveStory.issueKey}`,
+                        updated_at: new Date().toISOString(),
+                        updated_ago_label: 'Just now',
+                    };
+                    this.store.db.stories.push(newStoryRecord);
+                    this.store.save();
+                    story = newStoryRecord;
+                }
+            }
+            catch (err) {
+                // Continue to not_found handling
+            }
+        }
         if (!story) {
             return {
                 status: 'not_found',
-                message: `Jira story ${issueKey} was not found in your workspace.`,
+                message: `Jira story ${issueKey} was not found in your workspace or connected Jira board.`,
                 latencyMs: Date.now() - startMs,
             };
         }
