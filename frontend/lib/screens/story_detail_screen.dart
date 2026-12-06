@@ -17,10 +17,26 @@ class StoryDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(verivoiceProvider);
     final notifier = ref.read(verivoiceProvider.notifier);
-    final audit = state.audits.firstWhere(
-      (a) => a.jiraIssueKey == issueKey,
-      orElse: () => state.audits.first,
-    );
+    final auditIndex = state.audits.indexWhere((a) => a.jiraIssueKey == issueKey);
+    if (auditIndex < 0 && state.audits.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Story audit not found or no stories available.'),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: notifier.closeStoryDetail,
+                child: const Text('Back to Sprints'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    final audit = auditIndex >= 0 ? state.audits[auditIndex] : state.audits.first;
     final isDesktop = MediaQuery.sizeOf(context).width >= 1024;
     final metCount =
         audit.acBreakdown.where((c) => c.status == 'Met').length;

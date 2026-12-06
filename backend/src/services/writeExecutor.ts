@@ -133,7 +133,7 @@ export class WriteExecutor {
         throw new Error('Jira draft requires Project, Issue Type, and Summary.');
       }
       const newKey = `${payload.project.toUpperCase()}-${this.nextJiraNumber++}`;
-      externalRefUrl = `https://acme-fintech.atlassian.net/browse/${newKey}`;
+      externalRefUrl = `https://jira.atlassian.net/browse/${newKey}`;
       message = `Ticket ${newKey} created in Jira.`;
 
       // Also add to stories list so it's immediately visible in workspace

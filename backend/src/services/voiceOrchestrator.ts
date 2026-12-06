@@ -78,9 +78,11 @@ export class VoiceOrchestrator {
     }
 
     if (/\b(audit|sprint|checkout stories|marked done|verify stories)\b/i.test(trimmed)) {
+      const activeSprint = this.store.db.sprints.find((s) => s.status === 'Active') || this.store.db.sprints[0];
+      const sprintName = activeSprint?.name || 'Active Sprint';
       return {
         intent: 'audit_sprint',
-        ack: 'Auditing Sprint 14 stories against linked GitHub PR diffs...',
+        ack: `Auditing ${sprintName} stories against linked GitHub PR diffs...`,
       };
     }
 

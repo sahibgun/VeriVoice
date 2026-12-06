@@ -218,13 +218,7 @@ Rules:
       .map((s) => ({
         summary: s.length > 85 ? `${s.slice(0, 82)}...` : s,
         description: `Extracted from voice dictation:\n"${s}"\n\nFull Context:\n${transcript}`,
-        assignee: /\bsarah\b/i.test(s)
-          ? 'Sarah K.'
-          : /\bdavid\b/i.test(s)
-            ? 'David M.'
-            : /\balex\b/i.test(s)
-              ? 'Alex R.'
-              : 'Unassigned',
+        assignee: 'Unassigned',
         priority: /\b(urgent|high|critical|blocker|uat|friday)\b/i.test(s)
           ? ('High' as const)
           : ('Medium' as const),
@@ -247,7 +241,7 @@ Rules:
     const emailDrafts = needsEmail
       ? [
           {
-            recipients: ['david.m@acme-fintech.io'],
+            recipients: [],
             subject: linkedKey
               ? `Action & Alignment Follow-up: ${linkedKey}`
               : `Post-Meeting Follow-up (${projectKey})`,

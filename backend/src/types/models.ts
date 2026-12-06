@@ -276,7 +276,7 @@ export interface ConnectorStatus {
   id: 'jira' | 'github' | 'email';
   name: string;
   provider: string;
-  status: 'Connected' | 'Synced' | 'Degraded' | 'ReauthRequired';
+  status: 'Connected' | 'Synced' | 'Degraded' | 'ReauthRequired' | 'Disconnected';
   rbac_mode: string;
   last_sync_at: string;
   indexed_count: number;

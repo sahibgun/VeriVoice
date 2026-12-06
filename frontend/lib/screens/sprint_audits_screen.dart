@@ -25,13 +25,13 @@ class SprintAuditsScreen extends ConsumerWidget {
             orElse: () => state.sprints.first,
           )
         : const SprintInfo(
-            sprintId: 'sprint-14',
-            name: 'Sprint 14: Checkout & Auth',
-            initiative: 'Checkout Resilience',
+            sprintId: 'no-active-sprint',
+            name: 'No Active Sprint',
+            initiative: 'Connect Jira or run a voice check to get started',
             projectKey: 'PROJ',
-            dateRangeLabel: 'Oct 14 - Oct 28',
+            dateRangeLabel: 'Current',
             status: 'Active',
-            verifiedPct: 86,
+            verifiedPct: 0,
           );
 
     final filteredAudits = state.audits.where((a) {
@@ -69,22 +69,63 @@ class SprintAuditsScreen extends ConsumerWidget {
                         onPushToTalk: () => openSilentTextDialog(context, ref),
                       ),
                       const SizedBox(height: 18),
-                      for (final audit in filteredAudits)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 16),
-                          child: _StoryAuditCard(
-                            audit: audit,
-                            onOpenDetail: () =>
-                                notifier.openStoryDetail(audit.jiraIssueKey),
-                            onRunAudit: () =>
-                                notifier.runAudit(audit.jiraIssueKey),
-                            onSearchUnlinkedPrs: () => _openUnlinkedPrSearch(
-                              context,
-                              ref,
-                              audit,
+                      if (filteredAudits.isEmpty)
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(32),
+                          decoration: BoxDecoration(
+                            color: VeriVoiceColors.surfaceLowest,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: VeriVoiceColors.outlineVariant.withValues(alpha: 0.4),
                             ),
                           ),
-                        ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.checklist_rounded,
+                                size: 48,
+                                color: VeriVoiceColors.outline.withValues(alpha: 0.6),
+                              ),
+                              const SizedBox(height: 12),
+                              const Text(
+                                'No Sprint Stories Yet',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                  color: VeriVoiceColors.onSurface,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              const Text(
+                                'Your workspace is ready. Dictate a voice note, link Jira/GitHub, or search memory to begin auditing stories.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: VeriVoiceColors.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      else
+                        for (final audit in filteredAudits)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 16),
+                            child: _StoryAuditCard(
+                              audit: audit,
+                              onOpenDetail: () =>
+                                  notifier.openStoryDetail(audit.jiraIssueKey),
+                              onRunAudit: () =>
+                                  notifier.runAudit(audit.jiraIssueKey),
+                              onSearchUnlinkedPrs: () => _openUnlinkedPrSearch(
+                                context,
+                                ref,
+                                audit,
+                              ),
+                            ),
+                          ),
                       const SizedBox(height: 6),
                       const _LiveSystemFooter(),
                     ],
@@ -113,18 +154,59 @@ class SprintAuditsScreen extends ConsumerWidget {
                   onPushToTalk: () => openSilentTextDialog(context, ref),
                 ),
                 const SizedBox(height: 16),
-                for (final audit in filteredAudits)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 14),
-                    child: _StoryAuditCard(
-                      audit: audit,
-                      onOpenDetail: () =>
-                          notifier.openStoryDetail(audit.jiraIssueKey),
-                      onRunAudit: () => notifier.runAudit(audit.jiraIssueKey),
-                      onSearchUnlinkedPrs: () =>
-                          _openUnlinkedPrSearch(context, ref, audit),
+                if (filteredAudits.isEmpty)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(28),
+                    decoration: BoxDecoration(
+                      color: VeriVoiceColors.surfaceLowest,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: VeriVoiceColors.outlineVariant.withValues(alpha: 0.4),
+                      ),
                     ),
-                  ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.checklist_rounded,
+                          size: 40,
+                          color: VeriVoiceColors.outline.withValues(alpha: 0.6),
+                        ),
+                        const SizedBox(height: 10),
+                        const Text(
+                          'No Sprint Stories Yet',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: VeriVoiceColors.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Dictate a voice note, link Jira/GitHub, or search memory to begin auditing stories.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: VeriVoiceColors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  for (final audit in filteredAudits)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: _StoryAuditCard(
+                        audit: audit,
+                        onOpenDetail: () =>
+                            notifier.openStoryDetail(audit.jiraIssueKey),
+                        onRunAudit: () => notifier.runAudit(audit.jiraIssueKey),
+                        onSearchUnlinkedPrs: () =>
+                            _openUnlinkedPrSearch(context, ref, audit),
+                      ),
+                    ),
                 const SizedBox(height: 8),
                 const _LiveSystemFooter(),
               ],

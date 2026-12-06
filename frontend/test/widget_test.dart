@@ -30,7 +30,7 @@ class _FakeController extends VeriVoiceController {
 }
 
 void main() {
-  testWidgets('SSO Login screen renders provisioned corporate personas', (tester) async {
+  testWidgets('Sign Up / Login screen renders Clean Brand Header and Sign Up inputs', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -42,9 +42,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('VeriVoice'), findsOneWidget);
-    expect(find.text('Corporate SSO Sign-In'), findsOneWidget);
-    expect(find.textContaining('Maya Lin'), findsOneWidget);
-    expect(find.text('maya.lin@acme-fintech.io'), findsWidgets);
+    expect(find.text('Create Your Account'), findsOneWidget);
+    expect(find.text('Personal or Work Email'), findsOneWidget);
+    expect(find.text('Get Started with VeriVoice'), findsOneWidget);
   });
 
   testWidgets('VerdictBadge and PipelineStepper render accessible status labels', (tester) async {

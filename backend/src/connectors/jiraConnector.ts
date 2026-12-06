@@ -66,7 +66,7 @@ export class JiraConnector implements IJiraConnector {
       linkedPrUrls: story.linked_pr_number ? [`https://github.com/${story.repo_full_name}/pull/${story.linked_pr_number}`] : [],
       assignee: {
         name: story.assignee_name,
-        email: `${story.assignee_name.toLowerCase().replace(/[^a-z]/g, '')}@acme-fintech.io`,
+        email: `${story.assignee_name.toLowerCase().replace(/[^a-z]/g, '')}@example.com`,
       },
     };
   }

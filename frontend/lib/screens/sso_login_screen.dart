@@ -15,7 +15,7 @@ class _SsoLoginScreenState extends ConsumerState<SsoLoginScreen> {
   final TextEditingController _signupNameCtrl = TextEditingController();
   final TextEditingController _signupEmailCtrl = TextEditingController();
   String _signupRole = 'PM';
-  bool _isSignUpMode = false;
+  bool _isSignUpMode = true;
 
   @override
   void dispose() {
@@ -269,7 +269,7 @@ class _SsoLoginScreenState extends ConsumerState<SsoLoginScreen> {
                             controller: _emailCtrl,
                             decoration: const InputDecoration(
                               labelText: 'Corporate Email (OIDC / SAML)',
-                              hintText: 'maya.lin@acme-fintech.io',
+                              hintText: 'alex.chen@company.com',
                             ),
                             onSubmitted: (val) {
                               if (val.trim().isNotEmpty) {
@@ -299,32 +299,18 @@ class _SsoLoginScreenState extends ConsumerState<SsoLoginScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 20),
-                    const Text(
-                      'OR CONTINUE WITH PROVISIONED SSO PERSONA',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.6,
-                        color: VeriVoiceColors.outline,
+                    if (state.personas.isNotEmpty) ...[
+                      const SizedBox(height: 20),
+                      const Text(
+                        'OR CONTINUE WITH PROVISIONED SSO PERSONA',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.6,
+                          color: VeriVoiceColors.outline,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    if (state.personas.isEmpty)
-                      Row(
-                        children: [
-                          const Text(
-                            'Loading corporate identities...',
-                            style: TextStyle(fontSize: 12),
-                          ),
-                          const Spacer(),
-                          TextButton(
-                            onPressed: () => notifier.loadPersonas(),
-                            child: const Text('Retry'),
-                          ),
-                        ],
-                      )
-                    else
+                      const SizedBox(height: 10),
                       Column(
                         children: [
                           for (final p in state.personas)
@@ -406,6 +392,7 @@ class _SsoLoginScreenState extends ConsumerState<SsoLoginScreen> {
                             ),
                         ],
                       ),
+                    ],
                   ] else ...[
                     // Sign-Up Form
                     TextField(
