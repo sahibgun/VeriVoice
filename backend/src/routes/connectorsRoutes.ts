@@ -2,12 +2,14 @@ import { Router } from 'express';
 import { VeriVoiceStore } from '../data/store.js';
 import { AuthenticatedRequest, requireAuth, SessionManager } from '../middleware/auth.js';
 import { JiraConnector } from '../connectors/jiraConnector.js';
+import { GitHubConnector } from '../connectors/githubConnector.js';
 import { AnalyticsService } from '../services/analyticsService.js';
 
 export function createConnectorsRouter(
   store: VeriVoiceStore,
   sessionManager: SessionManager,
   jiraConnector: JiraConnector,
+  githubConnector: GitHubConnector,
   analytics: AnalyticsService,
 ): Router {
   const router = Router();
@@ -73,6 +75,16 @@ export function createConnectorsRouter(
         });
         return;
       }
+
+      // Persist credentials securely on backend so they survive restarts
+      store.saveSecrets({
+        jira: {
+          host: host.trim(),
+          email: email.trim(),
+          apiToken: apiToken.trim(),
+          projectKey: (projectKey || 'PROJ').toUpperCase().trim(),
+        },
+      });
 
       const connector = store.db.connectors.find((c) => c.id === 'jira');
       if (connector) {
@@ -147,12 +159,183 @@ export function createConnectorsRouter(
     }
     jiraConnector.setConfig({ host: '', email: '', apiToken: '', projectKey: '' });
     store.save();
+    store.saveSecrets({
+      jira: {
+        host: '',
+        email: '',
+        apiToken: '',
+        projectKey: '',
+      },
+    });
 
     analytics.recordAuditLog({
       user: req.currentUser!,
       category: 'AdminChange',
       summary: 'Disconnected Jira connector',
       sourcesAccessed: ['jira'],
+      rbacStatus: 'Allowed',
+      tokenCostEstimate: 0,
+    });
+
+    res.json({ ok: true, connector });
+  });
+
+  // POST /api/connectors/github/test - test GitHub token and optional repo without saving
+  router.post('/github/test', auth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const { token, repoFullName } = req.body as {
+        token?: string;
+        repoFullName?: string;
+      };
+
+      const testInstance = new GitHubConnector(store, {
+        token: token?.trim() || githubConnector.getConfig()?.token,
+        defaultRepo: repoFullName?.trim() || githubConnector.getConfig()?.defaultRepo,
+      });
+
+      const result = await testInstance.testConnection(repoFullName);
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ ok: false, message: err.message || 'Error testing GitHub connection' });
+    }
+  });
+
+  // GET /api/connectors/github/repos - list user accessible repositories
+  router.get('/github/repos', auth, async (_req, res) => {
+    try {
+      const repos = await githubConnector.listUserRepositories();
+      res.json({ repos });
+    } catch (err: any) {
+      res.status(500).json({ error: 'LIST_REPOS_FAILED', message: err.message });
+    }
+  });
+
+  // POST /api/connectors/github/configure - configure and save GitHub token and target repo
+  router.post('/github/configure', auth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const { token, repoFullName } = req.body as {
+        token: string;
+        repoFullName?: string;
+      };
+
+      if (!token) {
+        res.status(400).json({ error: 'Personal Access Token is required.' });
+        return;
+      }
+
+      githubConnector.setConfig({
+        token: token.trim(),
+        defaultRepo: repoFullName?.trim(),
+      });
+
+      // Test before finalizing
+      const testResult = await githubConnector.testConnection(repoFullName);
+      if (!testResult.ok) {
+        res.status(400).json({
+          error: 'GITHUB_AUTH_FAILED',
+          message: testResult.message,
+        });
+        return;
+      }
+
+      const connector = store.db.connectors.find((c) => c.id === 'github');
+      if (connector) {
+        connector.status = 'Connected';
+        connector.last_sync_at = new Date().toISOString();
+        connector.config = {
+          repo_full_name: repoFullName?.trim() || connector.config?.repo_full_name,
+          has_token: true,
+          user_login: testResult.user?.login,
+        };
+      }
+
+      store.save();
+      store.saveSecrets({
+        github: {
+          token: token.trim(),
+          defaultRepo: repoFullName?.trim(),
+        },
+      });
+
+      analytics.recordAuditLog({
+        user: req.currentUser!,
+        category: 'AdminChange',
+        summary: `Configured GitHub connector (@${testResult.user?.login || 'user'}) for repo ${repoFullName || 'all'}`,
+        sourcesAccessed: ['github'],
+        rbacStatus: 'Allowed',
+        tokenCostEstimate: 0,
+      });
+
+      res.json({
+        ok: true,
+        message: testResult.message,
+        connector,
+        user: testResult.user,
+        repo: testResult.repo,
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: 'CONFIG_FAILED', message: err.message || 'Error configuring GitHub' });
+    }
+  });
+
+  // POST /api/connectors/github/sync - sync pull requests and diffs from repository
+  router.post('/github/sync', auth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const { repoFullName } = req.body as { repoFullName?: string };
+      const targetRepo = repoFullName?.trim() || githubConnector.getConfig()?.defaultRepo;
+
+      if (!targetRepo) {
+        res.status(400).json({ error: 'Repository name (e.g. owner/repo) is required for sync.' });
+        return;
+      }
+
+      const syncResult = await githubConnector.syncPullRequests(targetRepo);
+
+      analytics.recordAuditLog({
+        user: req.currentUser!,
+        category: 'Query',
+        summary: `Synced ${syncResult.syncedCount} PRs from ${targetRepo} (${syncResult.linkedCount} linked to Jira)`,
+        sourcesAccessed: ['github'],
+        rbacStatus: 'Allowed',
+        tokenCostEstimate: 0,
+      });
+
+      res.json({
+        ok: true,
+        message: `Synced ${syncResult.syncedCount} pull requests from ${targetRepo} (${syncResult.linkedCount} auto-linked to Jira).`,
+        syncedCount: syncResult.syncedCount,
+        linkedCount: syncResult.linkedCount,
+        repoFullName: targetRepo,
+        connector: store.db.connectors.find((c) => c.id === 'github'),
+        prs: store.db.prs.filter((p) => p.repo_full_name === targetRepo),
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: 'SYNC_FAILED', message: err.message || 'Error syncing GitHub repository' });
+    }
+  });
+
+  // POST /api/connectors/github/disconnect - disconnect GitHub
+  router.post('/github/disconnect', auth, (req: AuthenticatedRequest, res) => {
+    const connector = store.db.connectors.find((c) => c.id === 'github');
+    if (connector) {
+      connector.status = 'Disconnected';
+      connector.indexed_count = 0;
+      delete connector.config;
+    }
+    githubConnector.setConfig({ token: '', defaultRepo: '' });
+    store.save();
+    store.saveSecrets({
+      github: {
+        token: '',
+        defaultRepo: '',
+      },
+    });
+
+    analytics.recordAuditLog({
+      user: req.currentUser!,
+      category: 'AdminChange',
+      summary: 'Disconnected GitHub connector',
+      sourcesAccessed: ['github'],
       rbacStatus: 'Allowed',
       tokenCostEstimate: 0,
     });

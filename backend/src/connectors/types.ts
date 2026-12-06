@@ -27,7 +27,7 @@ export interface IJiraConnector {
 }
 
 export interface IGitHubConnector {
-  testConnection(): Promise<boolean>;
+  testConnection(repoFullName?: string): Promise<{ ok: boolean; message: string; user?: { login: string; name?: string; avatarUrl?: string }; repo?: { fullName: string; private: boolean; defaultBranch: string } }>;
   getPullRequest(repoFullName: string, prNumber: number): Promise<{
     prNumber: number;
     title: string;

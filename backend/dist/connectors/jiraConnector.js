@@ -69,7 +69,10 @@ export class JiraConnector {
             'description',
             'status',
             'assignee',
+            'priority',
+            'issuetype',
             'updated',
+            'comment',
             'customfield_10016',
             'customfield_10020',
         ].join(',');
@@ -180,16 +183,40 @@ export class JiraConnector {
             else if (f.status?.name?.toLowerCase().includes('qa') || f.status?.name?.toLowerCase().includes('review')) {
                 mappedStatus = 'Ready for QA';
             }
+            // Parse comments
+            const rawComments = f.comment?.comments || [];
+            const parsedComments = Array.isArray(rawComments)
+                ? rawComments.map((c) => {
+                    let bodyText = '';
+                    if (typeof c.body === 'string') {
+                        bodyText = c.body;
+                    }
+                    else if (c.body && typeof c.body === 'object' && Array.isArray(c.body.content)) {
+                        bodyText = c.body.content
+                            .map((node) => node.content?.map((item) => item.text || '').join('') || '')
+                            .join('\n');
+                    }
+                    return {
+                        author: c.author?.displayName || 'Teammate',
+                        body: bodyText,
+                        created: c.created || '',
+                    };
+                })
+                : [];
             return {
                 issue_key: issue.key,
                 sprint_id: sprintId,
                 project_key: targetProject,
                 title: summary,
                 subtitle: descText.slice(0, 100) || `Imported from Jira project ${targetProject}`,
+                description: descText,
+                priority: f.priority?.name || 'Medium',
+                issue_type: f.issuetype?.name || 'Story',
                 status: mappedStatus,
                 assignee_name: assigneeName,
                 assignee_role: 'Contributor',
                 assignee_initials: initials,
+                comments: parsedComments,
                 acceptance_criteria: acceptanceCriteria,
                 jira_url: `https://${host}/browse/${issue.key}`,
                 updated_at: f.updated || now,

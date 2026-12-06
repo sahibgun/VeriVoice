@@ -227,10 +227,14 @@ export interface JiraStoryRecord {
   project_key: string;
   title: string;
   subtitle: string;
+  description?: string;
+  priority?: string;
+  issue_type?: string;
   status: 'Done' | 'Ready for QA' | 'In Progress' | 'To Do' | 'Closed' | 'Resolved' | string;
   assignee_name: string;
   assignee_role: string;
   assignee_initials: string;
+  comments?: Array<{ author: string; body: string; created: string }>;
   acceptance_criteria: Array<{ id: string; text: string }>;
   linked_pr_number?: number;
   repo_full_name?: string;
@@ -248,7 +252,15 @@ export interface GitHubPrRecord {
   merged: boolean;
   ci_status: 'passed' | 'failed' | 'pending';
   unresolved_comments: number;
-  review_comments: Array<{ author: string; body: string; file: string }>;
+  review_comments: Array<{
+    author: string;
+    body: string;
+    file?: string;
+    id?: string;
+    path?: string;
+    line?: number;
+    created_at?: string;
+  }>;
   changed_files: Array<{
     filename: string;
     is_generated: boolean;
@@ -285,6 +297,8 @@ export interface ConnectorStatus {
     email?: string;
     project_key?: string;
     has_token?: boolean;
+    repo_full_name?: string;
+    user_login?: string;
   };
 }
 

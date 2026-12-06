@@ -724,3 +724,36 @@ test('FR-001 & FR-002 & US-004: WebSocket Voice Two-Speed Ack, Barge-In, and Imm
     ctx.server.close();
   }
 });
+
+test('Grounded Knowledge Base & Memory Query Engine answers ticket queries without hardcoded PR template', async () => {
+  const ctx = createVeriVoiceApp();
+  seedTestFixtures(ctx.store);
+  const user = ctx.store.db.users[0]; // Maya Lin
+
+  // Query 1: Spoken number normalization ("proj four twelve" or "proj 412")
+  const res1 = await ctx.voiceOrchestrator.handleQuery(user, 'Who is assigned to proj 412 and what is its status?');
+  assert.equal(res1.intent, 'memory_recall');
+  assert.ok(res1.spoken_brief.length > 0);
+  assert.ok(res1.ui_response && res1.ui_response.length > 0);
+  // Ensure it does NOT fall back to the old hardcoded PR template
+  assert.ok(!res1.spoken_brief.includes('No GitHub PR is linked'));
+  // Ensure ticket facts (Sarah Jenkins, Ready for QA, PROJ-412) are present
+  assert.ok(
+    res1.spoken_brief.toLowerCase().includes('sarah') ||
+    res1.ui_response.toLowerCase().includes('sarah'),
+    'Expected Sarah Jenkins in response',
+  );
+
+  // Query 2: Negative constraint (not about github)
+  const res2 = await ctx.voiceOrchestrator.handleQuery(user, 'Tell me about PROJ-412, not about github');
+  assert.equal(res2.show_pr_pipeline, false);
+  assert.ok(!res2.spoken_brief.toLowerCase().includes('github'));
+
+  // Query 3: Multi-turn conversational memory follow-up ("who is assigned to it?")
+  const res3 = await ctx.voiceOrchestrator.handleQuery(user, 'Who is assigned to it?');
+  assert.ok(
+    res3.spoken_brief.toLowerCase().includes('sarah') ||
+    res3.ui_response?.toLowerCase().includes('sarah'),
+    'Expected follow-up to resolve to Sarah Jenkins',
+  );
+});

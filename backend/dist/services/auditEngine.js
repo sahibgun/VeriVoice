@@ -6,11 +6,13 @@ export class AuditEngine {
     gemini;
     analytics;
     jiraConnector;
-    constructor(store, gemini, analytics, jiraConnector) {
+    githubConnector;
+    constructor(store, gemini, analytics, jiraConnector, githubConnector) {
         this.store = store;
         this.gemini = gemini;
         this.analytics = analytics;
         this.jiraConnector = jiraConnector;
+        this.githubConnector = githubConnector;
     }
     async runStoryAudit(user, issueKey, overridePrNumber) {
         const startMs = Date.now();

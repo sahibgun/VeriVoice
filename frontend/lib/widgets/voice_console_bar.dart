@@ -227,13 +227,19 @@ class _VoiceConsoleBarState extends ConsumerState<VoiceConsoleBar> {
                     decoration: BoxDecoration(
                       color: state.isListening
                           ? VeriVoiceColors.error
-                          : VeriVoiceColors.primaryContainer,
+                          : (state.isProcessing
+                              ? VeriVoiceColors.secondary
+                              : (state.isSpeaking
+                                  ? VeriVoiceColors.amber800
+                                  : VeriVoiceColors.primaryContainer)),
                       borderRadius: BorderRadius.circular(999),
                       boxShadow: [
                         BoxShadow(
                           color: (state.isListening
                                   ? VeriVoiceColors.error
-                                  : VeriVoiceColors.primaryContainer)
+                                  : (state.isSpeaking
+                                      ? VeriVoiceColors.amber800
+                                      : VeriVoiceColors.primaryContainer))
                               .withValues(alpha: 0.3),
                           blurRadius: 10,
                           offset: const Offset(0, 3),
@@ -244,15 +250,25 @@ class _VoiceConsoleBarState extends ConsumerState<VoiceConsoleBar> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          state.isListening ? Icons.graphic_eq : Icons.mic,
+                          state.isListening
+                              ? Icons.graphic_eq
+                              : (state.isProcessing
+                                  ? Icons.hourglass_top
+                                  : (state.isSpeaking
+                                      ? Icons.volume_up
+                                      : Icons.mic)),
                           color: Colors.white,
                           size: 22,
                         ),
                         const SizedBox(width: 8),
                         Text(
                           state.isListening
-                              ? 'RELEASE / EXECUTE'
-                              : 'HOLD TO SPEAK',
+                              ? 'LISTENING (TAP TO SEND)'
+                              : (state.isProcessing
+                                  ? 'THINKING...'
+                                  : (state.isSpeaking
+                                      ? 'SPEAKING (BARGE-IN)'
+                                      : 'TAP TO SPEAK')),
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 12,

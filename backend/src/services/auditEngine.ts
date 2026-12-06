@@ -16,6 +16,7 @@ import { AnalyticsService } from './analyticsService.js';
 import { GeminiClientService } from './geminiClient.js';
 import { wrapUntrustedBlock } from './promptGuard.js';
 import { JiraConnector } from '../connectors/jiraConnector.js';
+import { GitHubConnector } from '../connectors/githubConnector.js';
 
 export interface AuditExecutionResponse {
   status: 'ok' | 'permission_denied' | 'not_found';
@@ -37,6 +38,7 @@ export class AuditEngine {
     private gemini: GeminiClientService,
     private analytics: AnalyticsService,
     private jiraConnector?: JiraConnector,
+    private githubConnector?: GitHubConnector,
   ) {}
 
   public async runStoryAudit(

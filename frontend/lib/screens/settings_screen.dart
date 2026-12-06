@@ -6,6 +6,7 @@ import '../core/models/models.dart';
 import '../core/state/verivoice_providers.dart';
 import '../core/theme/verivoice_theme.dart';
 import 'jira_connect_modal.dart';
+import 'github_connect_modal.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -196,6 +197,119 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           },
                           icon: const Icon(Icons.sync, size: 16),
                           label: const Text('Sync Now'),
+                          style: OutlinedButton.styleFrom(
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          ),
+                        );
+                      }),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // GitHub Repository Connector Integration
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: VeriVoiceColors.surfaceLowest,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: VeriVoiceColors.outlineVariant.withValues(alpha: 0.45),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.code, color: Color(0xFF24292F), size: 22),
+                          SizedBox(width: 10),
+                          Text(
+                            'GitHub Repository Integration',
+                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                      Builder(builder: (context) {
+                        final gh = state.connectors.cast<ConnectorStatus?>().firstWhere(
+                              (c) => c?.id == 'github',
+                              orElse: () => null,
+                            );
+                        final isConn = gh?.status == 'Connected' || gh?.status == 'Synced';
+                        return Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: isConn
+                                ? const Color(0xFF10B981).withValues(alpha: 0.12)
+                                : Colors.grey.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            isConn ? 'Connected (${gh?.indexedCount ?? 0} PRs)' : 'Disconnected',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: isConn ? const Color(0xFF047857) : Colors.grey[700],
+                            ),
+                          ),
+                        );
+                      }),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Connect your GitHub repository to pull live Pull Requests, commit diffs, and review comments for real-time PR-to-AC audits.',
+                    style: TextStyle(fontSize: 12.5, color: VeriVoiceColors.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.icon(
+                        onPressed: () {
+                          final gh = state.connectors.cast<ConnectorStatus?>().firstWhere(
+                                (c) => c?.id == 'github',
+                                orElse: () => null,
+                              );
+                          showDialog<bool>(
+                            context: context,
+                            builder: (_) => GitHubConnectModal(githubConnector: gh),
+                          );
+                        },
+                        icon: const Icon(Icons.settings_input_composite, size: 16),
+                        label: const Text('Configure GitHub Connection'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF24292F),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                      ),
+                      Builder(builder: (context) {
+                        final gh = state.connectors.cast<ConnectorStatus?>().firstWhere(
+                              (c) => c?.id == 'github',
+                              orElse: () => null,
+                            );
+                        final isConn = gh?.status == 'Connected' || gh?.status == 'Synced';
+                        if (!isConn) return const SizedBox.shrink();
+                        return OutlinedButton.icon(
+                          onPressed: () async {
+                            final res = await notifier.syncGitHubRepo();
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(res['message'] ?? 'Sync complete'),
+                                  backgroundColor: res['ok'] == true ? const Color(0xFF10B981) : Colors.red,
+                                ),
+                              );
+                            }
+                          },
+                          icon: const Icon(Icons.sync, size: 16),
+                          label: const Text('Sync PRs Now'),
                           style: OutlinedButton.styleFrom(
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                           ),

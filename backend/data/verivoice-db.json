@@ -56,7 +56,7 @@
       "provider": "Atlassian Cloud API v3 (OAuth 3LO)",
       "status": "Synced",
       "rbac_mode": "Gemini Enterprise ACL",
-      "last_sync_at": "2026-12-06T14:44:13.245Z",
+      "last_sync_at": "2026-12-06T16:06:11.441Z",
       "indexed_count": 4,
       "config": {
         "host": "sahibguns.atlassian.net",
@@ -69,10 +69,15 @@
       "id": "github",
       "name": "GitHub Org",
       "provider": "GitHub Enterprise App (Read-Only Diffs)",
-      "status": "Disconnected",
+      "status": "Connected",
       "rbac_mode": "Repo ACL Inherited",
-      "last_sync_at": "2026-12-06T14:15:55.839Z",
-      "indexed_count": 0
+      "last_sync_at": "2026-12-06T16:05:33.673Z",
+      "indexed_count": 0,
+      "config": {
+        "repo_full_name": "sahibgun/VeriVoice",
+        "has_token": true,
+        "user_login": "sahibgun"
+      }
     },
     {
       "id": "email",
@@ -98,10 +103,14 @@
       "project_key": "PROJ",
       "title": "Task 1",
       "subtitle": "Imported from Jira project PROJ",
+      "description": "",
+      "priority": "Medium",
+      "issue_type": "Task",
       "status": "In Progress",
       "assignee_name": "Unassigned",
       "assignee_role": "Contributor",
       "assignee_initials": "U",
+      "comments": [],
       "acceptance_criteria": [
         {
           "id": "ac-proj-1-1",
@@ -118,10 +127,14 @@
       "project_key": "PROJ",
       "title": "Task 2",
       "subtitle": "Imported from Jira project PROJ",
+      "description": "",
+      "priority": "Medium",
+      "issue_type": "Story",
       "status": "In Progress",
       "assignee_name": "Unassigned",
       "assignee_role": "Contributor",
       "assignee_initials": "U",
+      "comments": [],
       "acceptance_criteria": [
         {
           "id": "ac-proj-2-1",
@@ -138,10 +151,14 @@
       "project_key": "PROJ",
       "title": "Subtask 2.1",
       "subtitle": "Imported from Jira project PROJ",
+      "description": "",
+      "priority": "Medium",
+      "issue_type": "Subtask",
       "status": "In Progress",
       "assignee_name": "Unassigned",
       "assignee_role": "Contributor",
       "assignee_initials": "U",
+      "comments": [],
       "acceptance_criteria": [
         {
           "id": "ac-proj-4-1",
@@ -158,10 +175,14 @@
       "project_key": "PROJ",
       "title": "Task 3",
       "subtitle": "Imported from Jira project PROJ",
+      "description": "",
+      "priority": "Medium",
+      "issue_type": "Task",
       "status": "In Progress",
       "assignee_name": "Unassigned",
       "assignee_role": "Contributor",
       "assignee_initials": "U",
+      "comments": [],
       "acceptance_criteria": [
         {
           "id": "ac-proj-3-1",
@@ -175,11 +196,153 @@
   ],
   "prs": [],
   "emails": [],
-  "audits": [],
+  "audits": [
+    {
+      "audit_id": "audit-proj-1",
+      "workspace_id": "ws-main-001",
+      "requested_by_user_id": "u-user-04347a42",
+      "jira_issue_key": "PROJ-1",
+      "sprint_id": "sprint-jira-1",
+      "story_title": "Task 1",
+      "story_subtitle": "Imported from Jira project PROJ",
+      "assignee_name": "Unassigned",
+      "assignee_role": "Contributor",
+      "assignee_initials": "U",
+      "github_pr_urls": [],
+      "verdict": "Unlinked",
+      "summary_headline": "Unlinked GitHub PR",
+      "plain_english_summary": "No GitHub PR is linked to PROJ-1 yet (last Jira update Just now).",
+      "spoken_brief": "No GitHub PR is linked to PROJ-1 yet (last Jira update Just now).",
+      "ac_breakdown_json": [
+        {
+          "criterion_id": "ac-proj-1-1",
+          "title": "Task 1",
+          "status": "Unclear",
+          "explanation": "No linked PR diff available to verify this criterion."
+        }
+      ],
+      "confidence": "Low",
+      "citations_json": [
+        {
+          "source_type": "jira",
+          "id": "PROJ-1",
+          "title": "Jira PROJ-1",
+          "url": "https://sahibguns.atlassian.net/browse/PROJ-1",
+          "timestamp": "2026-12-06T20:10:53.135+0530"
+        }
+      ],
+      "decision_history": [
+        {
+          "title": "Audit Checked",
+          "subtitle": "No GitHub PR is linked to PROJ-1 yet (last Jira update Just now).",
+          "timestamp": "Just now",
+          "source_type": "jira",
+          "status_color": "slate",
+          "source_url": "https://sahibguns.atlassian.net/browse/PROJ-1"
+        }
+      ],
+      "truncated_files_count": 0,
+      "skipped_files": [],
+      "audit_caveat": "Audit could not inspect code diffs because no linked PR was accessible.",
+      "user_feedback": null,
+      "updated_ago_label": "Just now",
+      "created_at": "2026-12-06T15:31:16.963Z"
+    }
+  ],
   "moms": [],
   "drafts": [],
   "reports": [],
   "auditLogs": [
+    {
+      "log_id": "log-c5f44e0f",
+      "workspace_id": "ws-main-001",
+      "user_id": "u-user-04347a42",
+      "user_email": "sahibguns@gmail.com",
+      "user_role": "PM",
+      "action_category": "Query",
+      "summary": "Synced 4 stories from Jira project PROJ",
+      "sources_accessed": [
+        "jira"
+      ],
+      "rbac_status": "Allowed",
+      "token_cost_estimate": 0,
+      "timestamp": "2026-12-06T16:06:11.442Z"
+    },
+    {
+      "log_id": "log-4f2e7c3e",
+      "workspace_id": "ws-main-001",
+      "user_id": "u-user-04347a42",
+      "user_email": "sahibguns@gmail.com",
+      "user_role": "PM",
+      "action_category": "Query",
+      "summary": "Synced 4 stories from Jira project PROJ",
+      "sources_accessed": [
+        "jira"
+      ],
+      "rbac_status": "Allowed",
+      "token_cost_estimate": 0,
+      "timestamp": "2026-12-06T16:06:05.717Z"
+    },
+    {
+      "log_id": "log-11fdee42",
+      "workspace_id": "ws-main-001",
+      "user_id": "u-user-04347a42",
+      "user_email": "sahibguns@gmail.com",
+      "user_role": "PM",
+      "action_category": "AdminChange",
+      "summary": "Configured Jira Cloud connector for host sahibguns.atlassian.net (Sahibgun Singh)",
+      "sources_accessed": [
+        "jira"
+      ],
+      "rbac_status": "Allowed",
+      "token_cost_estimate": 0,
+      "timestamp": "2026-12-06T16:06:04.748Z"
+    },
+    {
+      "log_id": "log-1df19f23",
+      "workspace_id": "ws-main-001",
+      "user_id": "u-user-04347a42",
+      "user_email": "sahibguns@gmail.com",
+      "user_role": "PM",
+      "action_category": "Query",
+      "summary": "Synced 0 PRs from sahibgun/VeriVoice (0 linked to Jira)",
+      "sources_accessed": [
+        "github"
+      ],
+      "rbac_status": "Allowed",
+      "token_cost_estimate": 0,
+      "timestamp": "2026-12-06T16:05:33.677Z"
+    },
+    {
+      "log_id": "log-30b89735",
+      "workspace_id": "ws-main-001",
+      "user_id": "u-user-04347a42",
+      "user_email": "sahibguns@gmail.com",
+      "user_role": "PM",
+      "action_category": "Query",
+      "summary": "Synced 0 PRs from sahibgun/VeriVoice (0 linked to Jira)",
+      "sources_accessed": [
+        "github"
+      ],
+      "rbac_status": "Allowed",
+      "token_cost_estimate": 0,
+      "timestamp": "2026-12-06T16:05:28.184Z"
+    },
+    {
+      "log_id": "log-38b41fec",
+      "workspace_id": "ws-main-001",
+      "user_id": "u-user-04347a42",
+      "user_email": "sahibguns@gmail.com",
+      "user_role": "PM",
+      "action_category": "AdminChange",
+      "summary": "Configured GitHub connector (@sahibgun) for repo sahibgun/VeriVoice",
+      "sources_accessed": [
+        "github"
+      ],
+      "rbac_status": "Allowed",
+      "token_cost_estimate": 0,
+      "timestamp": "2026-12-06T16:05:27.736Z"
+    },
     {
       "log_id": "log-94d2bc05",
       "workspace_id": "ws-main-001",

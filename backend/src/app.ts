@@ -15,6 +15,7 @@ import { createSprintRouter } from './routes/sprintRoutes.js';
 import { createVoiceRouter } from './routes/voiceRoutes.js';
 import { createConnectorsRouter } from './routes/connectorsRoutes.js';
 import { JiraConnector } from './connectors/jiraConnector.js';
+import { GitHubConnector } from './connectors/githubConnector.js';
 import { AnalyticsService } from './services/analyticsService.js';
 import { AuditEngine } from './services/auditEngine.js';
 import { GeminiClientService } from './services/geminiClient.js';
@@ -23,6 +24,8 @@ import { MomEngine } from './services/momEngine.js';
 import { ReportGenerator } from './services/reportGenerator.js';
 import { VoiceOrchestrator } from './services/voiceOrchestrator.js';
 import { WriteExecutor } from './services/writeExecutor.js';
+import { KnowledgeBaseService } from './services/knowledgeBaseService.js';
+import { GroundedQueryEngine } from './services/groundedQueryEngine.js';
 
 export interface VeriVoiceAppContext {
   app: express.Express;
@@ -38,33 +41,64 @@ export function createVeriVoiceApp(persistPath?: string): VeriVoiceAppContext {
   const gemini = new GeminiClientService();
   const analytics = new AnalyticsService(store);
 
-  // Initialize JiraConnector with environment defaults if present
+  // Load any persisted secrets from store.secrets (survives restarts)
+  const savedJira = store.secrets['jira'] as { host?: string; email?: string; apiToken?: string; projectKey?: string } | undefined;
+  const savedGitHub = store.secrets['github'] as { token?: string; defaultRepo?: string } | undefined;
+
+  // Initialize JiraConnector with environment defaults or persisted secrets
   const jiraConnector = new JiraConnector(store, {
-    host: config.jiraHost,
-    email: config.jiraEmail,
-    apiToken: config.jiraApiToken,
-    projectKey: config.jiraProjectKey,
+    host: config.jiraHost || savedJira?.host,
+    email: config.jiraEmail || savedJira?.email,
+    apiToken: config.jiraApiToken || savedJira?.apiToken,
+    projectKey: config.jiraProjectKey || savedJira?.projectKey,
   });
 
-  // If env variables were provided and connector was disconnected, initialize state
+  // Initialize GitHubConnector with environment defaults or persisted secrets
+  const githubConnector = new GitHubConnector(store, {
+    token: config.githubToken || savedGitHub?.token,
+    defaultRepo: config.githubRepo || savedGitHub?.defaultRepo,
+  });
+
+  // If credentials are configured, ensure connector state reflects Connected
   if (jiraConnector.isLiveConfigured()) {
     const conn = store.db.connectors.find((c) => c.id === 'jira');
-    if (conn && conn.status === 'Disconnected') {
-      conn.status = 'Connected';
+    if (conn) {
+      if (conn.status === 'Disconnected') {
+        conn.status = 'Connected';
+      }
       conn.config = {
-        host: config.jiraHost,
-        email: config.jiraEmail,
-        project_key: config.jiraProjectKey || 'PROJ',
+        host: jiraConnector.getConfig()?.host,
+        email: jiraConnector.getConfig()?.email,
+        project_key: jiraConnector.getConfig()?.projectKey || 'PROJ',
+        has_token: true,
+      };
+    }
+    // Auto-sync in background on startup if live configured
+    jiraConnector.syncSprintAndIssues().catch((err) => {
+      console.warn('[Startup] Background Jira sync on launch deferred or failed:', err.message);
+    });
+  }
+
+  if (githubConnector.isLiveConfigured()) {
+    const ghConn = store.db.connectors.find((c) => c.id === 'github');
+    if (ghConn) {
+      if (ghConn.status === 'Disconnected') {
+        ghConn.status = 'Connected';
+      }
+      ghConn.config = {
+        repo_full_name: githubConnector.getConfig()?.defaultRepo || config.githubRepo,
         has_token: true,
       };
     }
   }
 
-  const auditEngine = new AuditEngine(store, gemini, analytics, jiraConnector);
+  const auditEngine = new AuditEngine(store, gemini, analytics, jiraConnector, githubConnector);
   const memoryEngine = new MemoryEngine(store, gemini, analytics);
   const momEngine = new MomEngine(store, gemini, analytics);
   const writeExecutor = new WriteExecutor(store, analytics);
   const reportGenerator = new ReportGenerator(store, gemini, analytics);
+  const kbService = new KnowledgeBaseService(store);
+  const groundedQueryEngine = new GroundedQueryEngine(kbService, gemini);
   const voiceOrchestrator = new VoiceOrchestrator(
     store,
     sessionManager,
@@ -72,6 +106,7 @@ export function createVeriVoiceApp(persistPath?: string): VeriVoiceAppContext {
     memoryEngine,
     momEngine,
     analytics,
+    groundedQueryEngine,
   );
 
   const app = express();
@@ -109,7 +144,7 @@ export function createVeriVoiceApp(persistPath?: string): VeriVoiceAppContext {
   app.use('/api/memory', createMemoryRouter(sessionManager, memoryEngine));
   app.use('/api/notes', createNotesRouter(store, sessionManager, momEngine));
   app.use('/api/actions', createActionsRouter(store, sessionManager, writeExecutor));
-  app.use('/api/connectors', createConnectorsRouter(store, sessionManager, jiraConnector, analytics));
+  app.use('/api/connectors', createConnectorsRouter(store, sessionManager, jiraConnector, githubConnector, analytics));
   app.use('/api/reports', createReportsRouter(store, sessionManager, reportGenerator));
   app.use('/api/settings', createSettingsRouter(store, sessionManager));
   app.use('/api/admin', createAdminRouter(store, sessionManager, analytics));

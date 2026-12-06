@@ -23,7 +23,19 @@ export function createSprintRouter(
     const { sprintId } = req.params;
     const statusFilter = req.query.status as string | undefined;
 
-    const stories = store.db.stories.filter((s) => s.sprint_id === sprintId);
+    // Match stories belonging to this sprint ID or whose project matches the sprint
+    const sprintObj = store.db.sprints.find((s) => s.sprint_id === sprintId);
+    let stories = store.db.stories.filter((s) => s.sprint_id === sprintId);
+
+    // If no stories match the sprint_id directly, fallback to matching the project_key of the sprint,
+    // or all stories in the user's workspace if there are stories present
+    if (stories.length === 0 && sprintObj?.project_key) {
+      stories = store.db.stories.filter((s) => s.project_key === sprintObj.project_key);
+    }
+    if (stories.length === 0 && store.db.stories.length > 0) {
+      // General fallback so synced items are never dropped by a mismatched sprint ID
+      stories = store.db.stories;
+    }
 
     const items = stories.map((story) => {
       const access = canAccessStory(user, story);

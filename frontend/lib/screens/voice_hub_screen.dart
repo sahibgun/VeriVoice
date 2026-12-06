@@ -643,16 +643,115 @@ class _VoiceResponseCard extends StatelessWidget {
               ),
             ),
 
-          Text(
-            entry.spokenBrief,
-            style: const TextStyle(
-              fontSize: 14,
-              height: 1.45,
-              color: VeriVoiceColors.onSurface,
+          // Spoken brief (voice-optimized text)
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: VeriVoiceColors.surfaceLow,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.volume_up,
+                    size: 18, color: VeriVoiceColors.primaryContainer),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    entry.spokenBrief,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      height: 1.45,
+                      color: VeriVoiceColors.onSurface,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
 
-          if (audit != null) ...[
+          // Detailed UI response if different or present
+          if (entry.uiResponse != null && entry.uiResponse != entry.spokenBrief) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: VeriVoiceColors.surfaceLowest,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: VeriVoiceColors.outlineVariant.withValues(alpha: 0.3),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(Icons.notes, size: 15, color: VeriVoiceColors.outline),
+                      SizedBox(width: 6),
+                      Text(
+                        'KNOWLEDGE BASE DETAILS',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.5,
+                          color: VeriVoiceColors.outline,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    entry.uiResponse!,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      height: 1.4,
+                      color: VeriVoiceColors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+
+          // Referenced Jira tickets / KB items badges
+          if (entry.referencedItems.isNotEmpty || entry.kbSources.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final item in entry.referencedItems)
+                  ActionChip(
+                    avatar: const Icon(Icons.link, size: 14, color: VeriVoiceColors.primaryContainer),
+                    backgroundColor: VeriVoiceColors.primaryFixed,
+                    label: Text(
+                      item,
+                      style: monoCodeStyle.copyWith(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: VeriVoiceColors.primaryContainer,
+                      ),
+                    ),
+                    onPressed: () => onOpenStory(item),
+                  ),
+                for (final src in entry.kbSources)
+                  if (!entry.referencedItems.contains(src['id']) && !entry.referencedItems.contains(src['key']))
+                    Chip(
+                      avatar: const Icon(Icons.source, size: 14, color: VeriVoiceColors.outline),
+                      backgroundColor: VeriVoiceColors.surfaceContainer,
+                      label: Text(
+                        src['title'] ?? src['id'] ?? 'Source',
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                    ),
+              ],
+            ),
+          ],
+
+          // PR Pipeline stepper ONLY when showPrPipeline is true AND audit is present
+          if (entry.showPrPipeline && audit != null) ...[
             const SizedBox(height: 12),
             PipelineStepper(audit: audit),
             const SizedBox(height: 10),

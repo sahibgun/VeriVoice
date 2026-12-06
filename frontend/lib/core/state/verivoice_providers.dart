@@ -33,6 +33,10 @@ class VoiceCardEntry {
   final int latencyMs;
   final Map<String, dynamic> payload;
   final DateTime createdAt;
+  final String? uiResponse;
+  final bool showPrPipeline;
+  final List<String> referencedItems;
+  final List<Map<String, dynamic>> kbSources;
 
   const VoiceCardEntry({
     required this.id,
@@ -44,6 +48,10 @@ class VoiceCardEntry {
     required this.latencyMs,
     required this.payload,
     required this.createdAt,
+    this.uiResponse,
+    this.showPrPipeline = false,
+    this.referencedItems = const [],
+    this.kbSources = const [],
   });
 }
 
@@ -251,6 +259,13 @@ class VeriVoiceController extends Notifier<VeriVoiceState> {
       );
       _connectVoiceSocket();
       await refreshWorkspaceData();
+
+      // Startup Jira Auto-Sync check: if Jira connector is connected, trigger background sync
+      final jiraConn = connectors.where((c) => c.id == 'jira').firstOrNull;
+      if (jiraConn != null && (jiraConn.status == 'Connected' || jiraConn.status == 'Synced')) {
+        syncJiraProject().ignore();
+      }
+
       return true;
     } on ApiException catch (e) {
       state = state.copyWith(loading: false, errorBanner: e.message);
@@ -292,6 +307,13 @@ class VeriVoiceController extends Notifier<VeriVoiceState> {
       );
       _connectVoiceSocket();
       await refreshWorkspaceData();
+
+      // Startup Jira Auto-Sync check: if Jira connector is connected, trigger background sync
+      final jiraConn = connectors.where((c) => c.id == 'jira').firstOrNull;
+      if (jiraConn != null && (jiraConn.status == 'Connected' || jiraConn.status == 'Synced')) {
+        syncJiraProject().ignore();
+      }
+
       return true;
     } on ApiException catch (e) {
       state = state.copyWith(loading: false, errorBanner: e.message);
@@ -341,9 +363,23 @@ class VeriVoiceController extends Notifier<VeriVoiceState> {
   Future<void> refreshWorkspaceData() async {
     if (state.user == null) return;
     try {
+      // First fetch sprints to know the current active sprint ID if changed
+      final sprintsRes = await _api.get('/api/sprints');
+      final sprints = ((sprintsRes['sprints'] as List?) ?? [])
+          .map((e) => SprintInfo.fromJson(e as Map<String, dynamic>))
+          .toList();
+
+      // Resolve effective sprintId: if current activeSprintId is missing or default sprint-14 and we have sprints, use first
+      String effectiveSprintId = state.activeSprintId;
+      if (sprints.isNotEmpty) {
+        final matches = sprints.any((s) => s.sprintId == effectiveSprintId);
+        if (!matches) {
+          effectiveSprintId = sprints.first.sprintId;
+        }
+      }
+
       final results = await Future.wait([
-        _api.get('/api/sprints'),
-        _api.get('/api/sprints/${state.activeSprintId}/audits'),
+        _api.get('/api/sprints/$effectiveSprintId/audits'),
         _api.get('/api/actions'),
         _api.get('/api/notes/moms'),
         _api.get('/api/reports'),
@@ -351,37 +387,35 @@ class VeriVoiceController extends Notifier<VeriVoiceState> {
         _api.get('/api/settings/glossary'),
       ]);
 
-      final sprints = ((results[0]['sprints'] as List?) ?? [])
-          .map((e) => SprintInfo.fromJson(e as Map<String, dynamic>))
-          .toList();
-      final auditsRes = results[1];
+      final auditsRes = results[0];
       final audits = ((auditsRes['audits'] as List?) ?? [])
           .map((e) => VerificationAudit.fromJson(e as Map<String, dynamic>))
           .toList();
       final countsRaw = (auditsRes['counts'] as Map<String, dynamic>?) ?? {};
       final counts = countsRaw.map((k, v) => MapEntry(k, (v as num).toInt()));
 
-      final actionsRes = results[2];
+      final actionsRes = results[1];
       final drafts = ((actionsRes['drafts'] as List?) ?? [])
           .map((e) => PendingActionDraft.fromJson(e as Map<String, dynamic>))
           .toList();
       final pendingCount = actionsRes['pending_count'] as int? ?? 0;
 
-      final moms = ((results[3]['moms'] as List?) ?? [])
+      final moms = ((results[2]['moms'] as List?) ?? [])
           .map((e) => VoiceNoteMom.fromJson(e as Map<String, dynamic>))
           .toList();
-      final reports = ((results[4]['reports'] as List?) ?? [])
+      final reports = ((results[3]['reports'] as List?) ?? [])
           .map((e) => GeneratedReportModel.fromJson(e as Map<String, dynamic>))
           .toList();
-      final timeline = ((results[5]['items'] as List?) ?? [])
+      final timeline = ((results[4]['items'] as List?) ?? [])
           .map((e) => MemoryTimelineItem.fromJson(e as Map<String, dynamic>))
           .toList();
       final glossaryMap =
-          results[6]['glossary'] as Map<String, dynamic>? ?? {};
+          results[5]['glossary'] as Map<String, dynamic>? ?? {};
       final terms = List<String>.from(glossaryMap['terms'] ?? []);
 
       state = state.copyWith(
         sprints: sprints,
+        activeSprintId: effectiveSprintId,
         audits: audits,
         auditCounts: counts,
         drafts: drafts,
@@ -491,7 +525,10 @@ class VeriVoiceController extends Notifier<VeriVoiceState> {
   }
 
   Future<void> startPushToTalk() async {
-    await interruptVoice();
+    // Barge-in: if currently speaking, interrupt playback immediately
+    if (state.isSpeaking) {
+      await interruptVoice();
+    }
     state = state.copyWith(
       isListening: true,
       liveTranscript: '',
@@ -562,6 +599,22 @@ class VeriVoiceController extends Notifier<VeriVoiceState> {
   void _handleVoiceResult(String prompt, Map<String, dynamic> msg) {
     final brief = msg['spoken_brief'] as String? ?? '';
     final privacyMuted = msg['privacy_muted'] as bool? ?? false;
+    final uiResp = msg['ui_response'] as String? ??
+        (msg['payload'] is Map ? (msg['payload']['ui_response'] as String?) : null);
+    final showPr = msg['show_pr_pipeline'] as bool? ??
+        (msg['payload'] is Map ? (msg['payload']['show_pr_pipeline'] as bool?) : null) ??
+        (msg['card_type'] == 'verification');
+    final refItems = List<String>.from(
+      (msg['referenced_items'] as List?) ??
+          (msg['payload'] is Map ? (msg['payload']['referenced_items'] as List?) : null) ??
+          [],
+    );
+    final kbSrcs = List<Map<String, dynamic>>.from(
+      (msg['kb_sources'] as List?) ??
+          (msg['payload'] is Map ? (msg['payload']['kb_sources'] as List?) : null) ??
+          [],
+    );
+
     final entry = VoiceCardEntry(
       id: 'vc-${DateTime.now().millisecondsSinceEpoch}',
       userPrompt: prompt,
@@ -572,6 +625,10 @@ class VeriVoiceController extends Notifier<VeriVoiceState> {
       latencyMs: (msg['latency_ms'] as num?)?.toInt() ?? 120,
       payload: Map<String, dynamic>.from((msg['payload'] as Map?) ?? {}),
       createdAt: DateTime.now(),
+      uiResponse: uiResp,
+      showPrPipeline: showPr,
+      referencedItems: refItems,
+      kbSources: kbSrcs,
     );
 
     state = state.copyWith(
@@ -858,6 +915,83 @@ class VeriVoiceController extends Notifier<VeriVoiceState> {
   Future<void> disconnectJira() async {
     try {
       await _api.post('/api/connectors/jira/disconnect');
+      await fetchConnectors();
+      await refreshWorkspaceData();
+    } catch (_) {}
+  }
+
+  Future<Map<String, dynamic>> testGitHubConnection({
+    String? token,
+    String? repoFullName,
+  }) async {
+    try {
+      final res = await _api.post('/api/connectors/github/test', {
+        if (token != null) 'token': token,
+        if (repoFullName != null) 'repoFullName': repoFullName,
+      });
+      return {
+        'ok': res['ok'] ?? false,
+        'message': res['message'] ?? '',
+        'user': res['user'],
+        'repo': res['repo'],
+      };
+    } on ApiException catch (e) {
+      return {'ok': false, 'message': e.message};
+    } catch (e) {
+      return {'ok': false, 'message': e.toString()};
+    }
+  }
+
+  Future<Map<String, dynamic>> configureGitHubConnection({
+    required String token,
+    String? repoFullName,
+  }) async {
+    try {
+      final res = await _api.post('/api/connectors/github/configure', {
+        'token': token,
+        if (repoFullName != null) 'repoFullName': repoFullName,
+      });
+      await fetchConnectors();
+      return {'ok': true, 'message': res['message'] ?? 'Configured successfully', 'user': res['user']};
+    } on ApiException catch (e) {
+      return {'ok': false, 'message': e.message};
+    } catch (e) {
+      return {'ok': false, 'message': e.toString()};
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> fetchGitHubRepos() async {
+    try {
+      final res = await _api.get('/api/connectors/github/repos');
+      final list = (res['repos'] as List?)?.cast<Map<String, dynamic>>() ?? [];
+      return list;
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<Map<String, dynamic>> syncGitHubRepo([String? repoFullName]) async {
+    state = state.copyWith(isProcessing: true, clearError: true);
+    try {
+      final res = await _api.post('/api/connectors/github/sync', {
+        if (repoFullName != null) 'repoFullName': repoFullName,
+      });
+      await refreshWorkspaceData();
+      await fetchConnectors();
+      state = state.copyWith(isProcessing: false);
+      return {'ok': true, 'message': res['message'] ?? 'Synced successfully', 'data': res};
+    } on ApiException catch (e) {
+      state = state.copyWith(isProcessing: false, errorBanner: e.message);
+      return {'ok': false, 'message': e.message};
+    } catch (e) {
+      state = state.copyWith(isProcessing: false, errorBanner: e.toString());
+      return {'ok': false, 'message': e.toString()};
+    }
+  }
+
+  Future<void> disconnectGitHub() async {
+    try {
+      await _api.post('/api/connectors/github/disconnect');
       await fetchConnectors();
       await refreshWorkspaceData();
     } catch (_) {}

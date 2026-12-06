@@ -7,6 +7,8 @@ import { AnalyticsService } from './analyticsService.js';
 import { AuditEngine } from './auditEngine.js';
 import { MemoryEngine } from './memoryEngine.js';
 import { MomEngine } from './momEngine.js';
+import { KnowledgeBaseService } from './knowledgeBaseService.js';
+import { GroundedQueryEngine, GroundedQueryResult } from './groundedQueryEngine.js';
 
 export interface VoiceCommandResponse {
   intent: 'audit_story' | 'audit_sprint' | 'memory_recall' | 'voice_note_mom';
@@ -16,6 +18,15 @@ export interface VoiceCommandResponse {
   payload: unknown;
   privacy_muted: boolean;
   latency_ms: number;
+  ui_response?: string;
+  show_pr_pipeline?: boolean;
+  referenced_items?: string[];
+  kb_sources?: Array<{
+    id: string;
+    sourceType: string;
+    title: string;
+    url?: string;
+  }>;
 }
 
 export class VoiceOrchestrator {
@@ -28,6 +39,7 @@ export class VoiceOrchestrator {
     private memoryEngine: MemoryEngine,
     private momEngine: MomEngine,
     private analytics: AnalyticsService,
+    private groundedQueryEngine?: GroundedQueryEngine,
   ) {
     // PRD FR-001 Edge Case: Revoked SSO session must immediately terminate active WebSocket voice sessions.
     this.sessionManager.onUserRevoked((userId) => {
@@ -68,7 +80,8 @@ export class VoiceOrchestrator {
       };
     }
 
-    if (issueMatch && /\b(audit|verify|check|blocking|status|pr|criteria|detail)\b/i.test(trimmed)) {
+    // Only route to strict audit_story if user explicitly demands verification/diff audit of PR or code
+    if (issueMatch && /\b(audit|verify code|audit pr|verify pr|diff check|code check)\b/i.test(trimmed)) {
       const key = issueMatch[1].toUpperCase();
       return {
         intent: 'audit_story',
@@ -77,7 +90,7 @@ export class VoiceOrchestrator {
       };
     }
 
-    if (/\b(audit|sprint|standup|cutoff|checkout stories|marked done|verify stories|sprint status)\b/i.test(trimmed)) {
+    if (/\b(audit sprint|sprint audit|standup cutoff|marked done cutoff|verify sprint stories)\b/i.test(trimmed)) {
       const activeSprint = this.store.db.sprints.find((s) => s.status === 'Active') || this.store.db.sprints[0];
       const sprintName = activeSprint?.name || 'Active Sprint';
       return {
@@ -86,25 +99,18 @@ export class VoiceOrchestrator {
       };
     }
 
-    if (issueMatch) {
-      const key = issueMatch[1].toUpperCase();
-      return {
-        intent: 'audit_story',
-        issueKey: key,
-        ack: `Checking ${key} verification status...`,
-      };
-    }
-
+    // Default for ticket questions, follow-ups, and knowledge retrieval is memory_recall with GroundedQueryEngine
     return {
       intent: 'memory_recall',
-      ack: 'Searching your authorized Jira, GitHub, and Email history...',
+      issueKey: issueMatch?.[1]?.toUpperCase(),
+      ack: issueMatch ? `Looking up ${issueMatch[1].toUpperCase()} in knowledge base...` : 'Searching your authorized Jira, GitHub, and workspace knowledge base...',
     };
   }
 
   public async handleQuery(
     user: User,
     query: string,
-    opts?: { inputMode?: 'voice' | 'text'; headsetConnected?: boolean },
+    opts?: { inputMode?: 'voice' | 'text'; headsetConnected?: boolean; sessionId?: string },
   ): Promise<VoiceCommandResponse> {
     const startMs = Date.now();
     const { intent, issueKey, ack } = this.classifyIntent(query);
@@ -265,7 +271,33 @@ export class VoiceOrchestrator {
       };
     }
 
-    // Memory recall
+    // Grounded knowledge base query (replaces hardcoded template answers)
+    if (this.groundedQueryEngine) {
+      const sessionId = opts?.sessionId || user.user_id;
+      const grounded = await this.groundedQueryEngine.answerQuery(user, query, sessionId);
+      return {
+        intent: 'memory_recall',
+        acknowledgment: ack,
+        spoken_brief: grounded.spoken_response,
+        card_type: 'memory',
+        payload: {
+          spoken_response: grounded.spoken_response,
+          ui_response: grounded.ui_response,
+          show_pr_pipeline: grounded.show_pr_pipeline,
+          referenced_items: grounded.referenced_items,
+          kb_sources: grounded.kb_sources,
+          engine: grounded.engine,
+        },
+        privacy_muted: privacyMuted,
+        latency_ms: Date.now() - startMs,
+        ui_response: grounded.ui_response,
+        show_pr_pipeline: grounded.show_pr_pipeline,
+        referenced_items: grounded.referenced_items,
+        kb_sources: grounded.kb_sources,
+      };
+    }
+
+    // Memory recall fallback if GroundedQueryEngine not provided
     const memory = await this.memoryEngine.queryMemory(user, query);
     return {
       intent: 'memory_recall',
@@ -275,6 +307,8 @@ export class VoiceOrchestrator {
       payload: memory,
       privacy_muted: privacyMuted,
       latency_ms: Date.now() - startMs,
+      ui_response: memory.spoken_brief,
+      show_pr_pipeline: false,
     };
   }
 
