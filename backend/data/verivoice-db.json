@@ -56,7 +56,7 @@
       "provider": "Atlassian Cloud API v3 (OAuth 3LO)",
       "status": "Synced",
       "rbac_mode": "Gemini Enterprise ACL",
-      "last_sync_at": "2026-12-06T16:06:11.441Z",
+      "last_sync_at": "2026-12-06T16:57:22.189Z",
       "indexed_count": 4,
       "config": {
         "host": "sahibguns.atlassian.net",
@@ -253,6 +253,36 @@
   "drafts": [],
   "reports": [],
   "auditLogs": [
+    {
+      "log_id": "log-b59a50cf",
+      "workspace_id": "ws-main-001",
+      "user_id": "u-user-04347a42",
+      "user_email": "sahibguns@gmail.com",
+      "user_role": "PM",
+      "action_category": "Query",
+      "summary": "Synced 4 stories from Jira project PROJ",
+      "sources_accessed": [
+        "jira"
+      ],
+      "rbac_status": "Allowed",
+      "token_cost_estimate": 0,
+      "timestamp": "2026-12-06T16:57:22.191Z"
+    },
+    {
+      "log_id": "log-5a2fb243",
+      "workspace_id": "ws-main-001",
+      "user_id": "u-user-04347a42",
+      "user_email": "sahibguns@gmail.com",
+      "user_role": "PM",
+      "action_category": "AdminChange",
+      "summary": "Configured Jira Cloud connector for host sahibguns.atlassian.net (Sahibgun Singh)",
+      "sources_accessed": [
+        "jira"
+      ],
+      "rbac_status": "Allowed",
+      "token_cost_estimate": 0,
+      "timestamp": "2026-12-06T16:57:21.671Z"
+    },
     {
       "log_id": "log-c5f44e0f",
       "workspace_id": "ws-main-001",
