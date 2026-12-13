@@ -1,3 +1,4 @@
+process.env.NODE_ENV = 'test';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { WebSocket } from 'ws';
@@ -241,13 +242,13 @@ test('Assisted Live WebSocket: Connection, Tool Calling with Referenced Context,
     const ws = new WebSocket(`${wsLiveUrl}?token=${token}&voice=Aoede`);
     const receivedMessages: any[] = [];
 
+    ws.on('message', (raw) => {
+      receivedMessages.push(JSON.parse(raw.toString()));
+    });
+
     await new Promise<void>((resolve, reject) => {
       ws.on('open', resolve);
       ws.on('error', reject);
-    });
-
-    ws.on('message', (raw) => {
-      receivedMessages.push(JSON.parse(raw.toString()));
     });
 
     // 1. Verify connected and ready handshake

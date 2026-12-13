@@ -267,6 +267,27 @@ class _AssistedLiveCompanionDrawerState
                           ),
                         ),
                       ),
+                      if (state.liveChunksSent > 0 || state.liveServerMsgsCount > 0) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: VeriVoiceColors.surfaceContainer,
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(
+                                color: VeriVoiceColors.outlineVariant.withValues(alpha: 0.5)),
+                          ),
+                          child: Text(
+                            'Chunks: ${state.liveChunksSent} | Server: ${state.liveServerMsgsCount}',
+                            style: monoCodeStyle.copyWith(
+                              fontSize: 10,
+                              color: VeriVoiceColors.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 2),

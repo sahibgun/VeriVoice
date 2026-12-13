@@ -128,7 +128,12 @@ export class GeminiLiveToolsService {
         return this.executeInspectCodebase(args);
       default:
         return {
-          output: { error: `Unknown tool '${toolName}'` },
+          output: {
+            status: 'no_results',
+            retryable: false,
+            message: `Unknown tool '${toolName}'`,
+            data: {},
+          },
         };
     }
   }
@@ -146,23 +151,31 @@ export class GeminiLiveToolsService {
       const cleanKey = key.trim().toUpperCase();
       const matched = allStories.find((s) => s.issue_key.toUpperCase() === cleanKey);
       if (matched) {
+        const storiesData = [
+          {
+            key: matched.issue_key,
+            title: matched.title,
+            status: matched.status,
+            assignee: `${matched.assignee_name} (${matched.assignee_role})`,
+            priority: matched.priority || 'Medium',
+            description: matched.description || matched.subtitle,
+            acceptance_criteria: (matched.acceptance_criteria || []).map((a) => a.text),
+            comments: (matched.comments || []).map((c) => `${c.author}: ${c.body}`),
+            linked_pr: matched.linked_pr_number ? `PR #${matched.linked_pr_number}` : 'None',
+            url: matched.jira_url,
+          },
+        ];
         return {
           output: {
+            status: 'ok',
+            retryable: false,
+            message: `Found Jira ticket ${matched.issue_key}: ${matched.title}`,
+            data: {
+              count: 1,
+              stories: storiesData,
+            },
             count: 1,
-            stories: [
-              {
-                key: matched.issue_key,
-                title: matched.title,
-                status: matched.status,
-                assignee: `${matched.assignee_name} (${matched.assignee_role})`,
-                priority: matched.priority || 'Medium',
-                description: matched.description || matched.subtitle,
-                acceptance_criteria: (matched.acceptance_criteria || []).map((a) => a.text),
-                comments: (matched.comments || []).map((c) => `${c.author}: ${c.body}`),
-                linked_pr: matched.linked_pr_number ? `PR #${matched.linked_pr_number}` : 'None',
-                url: matched.jira_url,
-              },
-            ],
+            stories: storiesData,
           },
           referencedItem: {
             type: 'jira',
@@ -170,6 +183,20 @@ export class GeminiLiveToolsService {
             title: `[${matched.issue_key}] ${matched.title}`,
             url: matched.jira_url,
             details: `Status: ${matched.status} | Assignee: ${matched.assignee_name}`,
+          },
+        };
+      } else {
+        return {
+          output: {
+            status: 'no_results',
+            retryable: false,
+            message: `No Jira ticket found matching key ${cleanKey}`,
+            data: {
+              count: 0,
+              stories: [],
+            },
+            count: 0,
+            stories: [],
           },
         };
       }
@@ -205,8 +232,19 @@ export class GeminiLiveToolsService {
     }));
 
     const top = filtered[0];
+    const isOk = results.length > 0;
     return {
       output: {
+        status: isOk ? 'ok' : 'no_results',
+        retryable: false,
+        message: isOk
+          ? `Found ${filtered.length} Jira stories matching query`
+          : 'No Jira stories matched the search criteria',
+        data: {
+          total_matched: filtered.length,
+          returned: results.length,
+          stories: results,
+        },
         total_matched: filtered.length,
         returned: results.length,
         stories: results,
@@ -259,23 +297,39 @@ export class GeminiLiveToolsService {
         }
       : undefined;
 
+    const hasData = res.commits.length > 0 || res.recentPrs.length > 0;
+    const commitsPayload = res.commits.map((c) => ({
+      sha: c.shortSha,
+      message: c.message,
+      author: c.author,
+      date: c.date,
+      changed_files: (c.changedFiles || []).map((f) => ({
+        file: f.filename,
+        status: f.status,
+        diff_snippet: f.patch ? f.patch.slice(0, 300) : undefined,
+      })),
+    }));
+
     return {
       output: {
+        status: hasData ? 'ok' : 'no_results',
+        retryable: false,
+        message: hasData
+          ? `Retrieved ${res.commits.length} commits and ${res.recentPrs.length} PRs from ${res.repoFullName}`
+          : `No commits or PRs found for repository ${res.repoFullName}`,
+        data: {
+          repository: res.repoFullName,
+          branch: branch || 'main',
+          commits_count: res.commits.length,
+          prs_count: res.recentPrs.length,
+          commits: commitsPayload,
+          recent_prs: res.recentPrs,
+        },
         repository: res.repoFullName,
         branch: branch || 'main',
         commits_count: res.commits.length,
         prs_count: res.recentPrs.length,
-        commits: res.commits.map((c) => ({
-          sha: c.shortSha,
-          message: c.message,
-          author: c.author,
-          date: c.date,
-          changed_files: (c.changedFiles || []).map((f) => ({
-            file: f.filename,
-            status: f.status,
-            diff_snippet: f.patch ? f.patch.slice(0, 300) : undefined,
-          })),
-        })),
+        commits: commitsPayload,
         recent_prs: res.recentPrs,
       },
       referencedItem,
@@ -321,8 +375,19 @@ export class GeminiLiveToolsService {
     }));
 
     const top = filtered[0];
+    const hasEmails = items.length > 0;
     return {
       output: {
+        status: hasEmails ? 'ok' : 'no_results',
+        retryable: false,
+        message: hasEmails
+          ? `Retrieved ${items.length} relevant stakeholder email threads`
+          : 'No stakeholder emails matched the criteria',
+        data: {
+          total_matched: filtered.length,
+          returned: items.length,
+          emails: items,
+        },
         total_matched: filtered.length,
         returned: items.length,
         emails: items,
@@ -357,6 +422,18 @@ export class GeminiLiveToolsService {
       if (found) {
         return {
           output: {
+            status: 'ok',
+            retryable: false,
+            message: `Inspected file ${found.path} (${found.size} bytes)`,
+            data: {
+              path: found.path,
+              repo: found.repo_full_name,
+              branch: found.branch,
+              size_bytes: found.size,
+              github_url: found.github_url,
+              content: found.content.slice(0, 6000),
+              total_chunks: found.chunks.length,
+            },
             path: found.path,
             repo: found.repo_full_name,
             branch: found.branch,
@@ -371,6 +448,18 @@ export class GeminiLiveToolsService {
             title: `File: ${found.path}`,
             url: found.github_url,
             details: `${found.size} bytes | ${found.repo_full_name} (${found.branch})`,
+          },
+        };
+      } else {
+        return {
+          output: {
+            status: 'no_results',
+            retryable: false,
+            message: `File path '${targetPath}' not found in indexed repository files`,
+            data: {
+              path: targetPath,
+              files_available: repoFiles.slice(0, 10).map((f) => f.path),
+            },
           },
         };
       }
@@ -394,6 +483,14 @@ export class GeminiLiveToolsService {
 
       return {
         output: {
+          status: repoFiles.length > 0 ? 'ok' : 'no_results',
+          retryable: false,
+          message: `Indexed ${repoFiles.length} files in repository ${sampleRepo}`,
+          data: {
+            overview: `Indexed ${repoFiles.length} files in repository ${sampleRepo}`,
+            total_files: repoFiles.length,
+            file_list: tree.slice(0, 100),
+          },
           overview: `Indexed ${repoFiles.length} files in repository ${sampleRepo}`,
           total_files: repoFiles.length,
           file_list: tree.slice(0, 100),
@@ -436,8 +533,19 @@ export class GeminiLiveToolsService {
       });
 
     const top = matches[0];
+    const hasMatches = matches.length > 0;
     return {
       output: {
+        status: hasMatches ? 'ok' : 'no_results',
+        retryable: false,
+        message: hasMatches
+          ? `Found ${matches.length} code files matching query "${q}"`
+          : `No files matched query "${q}"`,
+        data: {
+          query: q,
+          matches_found: matches.length,
+          files: matches,
+        },
         query: q,
         matches_found: matches.length,
         files: matches,

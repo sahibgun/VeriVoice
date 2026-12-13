@@ -13,11 +13,13 @@
       this.workletNode = null;
       this.processorNode = null;
       this.sourceNode = null;
+      this.zeroGainNode = null;
       this.activeSources = new Set();
       this.nextPlayTime = 0;
       this.isCapturing = false;
       this.isAudioSpeaking = false;
       this.onSpeakingStateChange = null;
+      this.pcmAccumulator = [];
     }
 
     unlock() {
@@ -63,6 +65,14 @@
         const inputSampleRate = this.captureContext.sampleRate;
         this.sourceNode = this.captureContext.createMediaStreamSource(stream);
 
+        // Zero-gain routing: keeps Chrome audio graph clock pumping without speaker echo
+        const zeroGain = this.captureContext.createGain();
+        zeroGain.gain.value = 0.0;
+        this.zeroGainNode = zeroGain;
+        zeroGain.connect(this.captureContext.destination);
+
+        this.pcmAccumulator = [];
+
         const handlePcmFloats = (floatData) => {
           if (!this.isCapturing) return;
 
@@ -85,16 +95,21 @@
             samples16k = this._downsampleBuffer(floatData, inputSampleRate, 16000);
           }
 
-          // Convert to 16-bit signed PCM (little-endian)
-          const int16 = new Int16Array(samples16k.length);
+          // Quantize to 16-bit signed PCM and accumulate into 100ms chunks
           for (let i = 0; i < samples16k.length; i++) {
             const s = Math.max(-1, Math.min(1, samples16k[i]));
-            int16[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+            this.pcmAccumulator.push(s < 0 ? s * 0x8000 : s * 0x7fff);
           }
 
-          const base64Chunk = this._arrayBufferToBase64(int16.buffer);
-          if (typeof onChunkCallback === 'function') {
-            onChunkCallback(base64Chunk);
+          // 100ms chunk at 16,000 Hz = exactly 1,600 samples (3,200 bytes)
+          const CHUNK_SIZE = 1600;
+          while (this.pcmAccumulator.length >= CHUNK_SIZE) {
+            const chunkSamples = this.pcmAccumulator.splice(0, CHUNK_SIZE);
+            const int16 = new Int16Array(chunkSamples);
+            const base64Chunk = this._arrayBufferToBase64(int16.buffer);
+            if (typeof onChunkCallback === 'function') {
+              onChunkCallback(base64Chunk);
+            }
           }
         };
 
@@ -139,9 +154,9 @@
             };
 
             this.sourceNode.connect(this.workletNode);
-            this.workletNode.connect(this.captureContext.destination);
+            this.workletNode.connect(this.zeroGainNode);
             workletLoaded = true;
-            console.log('[VeriVoiceLiveAudio] AudioWorklet initialized successfully.');
+            console.log('[VeriVoiceLiveAudio] AudioWorklet initialized with zeroGain routing.');
           } catch (workletErr) {
             console.warn('[VeriVoiceLiveAudio] AudioWorklet fallback to ScriptProcessor:', workletErr);
           }
@@ -155,8 +170,8 @@
             handlePcmFloats(inputData);
           };
           this.sourceNode.connect(this.processorNode);
-          this.processorNode.connect(this.captureContext.destination);
-          console.log('[VeriVoiceLiveAudio] ScriptProcessor initialized as fallback.');
+          this.processorNode.connect(this.zeroGainNode);
+          console.log('[VeriVoiceLiveAudio] ScriptProcessor initialized with zeroGain routing.');
         }
 
         this.isCapturing = true;
@@ -172,6 +187,13 @@
 
     stopCapture() {
       this.isCapturing = false;
+      this.pcmAccumulator = [];
+      if (this.zeroGainNode) {
+        try {
+          this.zeroGainNode.disconnect();
+        } catch (_) {}
+        this.zeroGainNode = null;
+      }
       if (this.workletNode) {
         try {
           this.workletNode.disconnect();

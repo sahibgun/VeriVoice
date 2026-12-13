@@ -96,7 +96,19 @@ export class GeminiLiveService {
       }
 
       const user = auth.user;
-      if (!this.activeLiveSockets.has(user.user_id)) {
+      // Guard session startup: close prior sockets for this user before opening a new one
+      const existingSockets = this.activeLiveSockets.get(user.user_id);
+      if (existingSockets && existingSockets.size > 0) {
+        for (const oldWs of existingSockets) {
+          try {
+            if (oldWs !== clientWs && (oldWs.readyState === WebSocket.OPEN || oldWs.readyState === WebSocket.CONNECTING)) {
+              console.log(`[GeminiLive] Closing prior socket for user ${user.user_id} before opening new session`);
+              oldWs.close(1000, 'Superseded by new live session');
+            }
+          } catch (_) {}
+        }
+        existingSockets.clear();
+      } else if (!existingSockets) {
         this.activeLiveSockets.set(user.user_id, new Set());
       }
       this.activeLiveSockets.get(user.user_id)!.add(clientWs);
@@ -143,8 +155,8 @@ export class GeminiLiveService {
         }),
       );
 
-      // Attempt live upstream connection if API key is present
-      if (apiKey) {
+      // Attempt live upstream connection if API key is present and not running unit tests
+      if (apiKey && process.env.NODE_ENV !== 'test') {
         try {
           const geminiLiveUrl = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContent?key=${apiKey}`;
           geminiWs = new WebSocket(geminiLiveUrl);
@@ -162,6 +174,7 @@ export class GeminiLiveService {
                         voiceName: requestedVoice,
                       },
                     },
+                    languageCode: 'en-US',
                   },
                 },
                 systemInstruction: {
@@ -200,14 +213,6 @@ export class GeminiLiveService {
                     system: 'VeriVoice Assisted Live Session Active',
                   }),
                 );
-                clientWs.send(
-                  JSON.stringify({
-                    type: 'ready',
-                    model,
-                    voice: requestedVoice,
-                    system: 'VeriVoice Assisted Live Session Active',
-                  }),
-                );
                 return;
               }
 
@@ -224,6 +229,16 @@ export class GeminiLiveService {
                   );
                 }
 
+                // Input audio transcription (User speech confirmed from Gemini)
+                if (sc.inputTranscription?.text) {
+                  clientWs.send(
+                    JSON.stringify({
+                      type: 'user_transcript_confirmed',
+                      text: sc.inputTranscription.text,
+                    }),
+                  );
+                }
+
                 if (sc.userTurn?.parts) {
                   for (const part of sc.userTurn.parts) {
                     if (part.text) {
@@ -235,6 +250,16 @@ export class GeminiLiveService {
                       );
                     }
                   }
+                }
+
+                // Output audio transcription (Assistant text transcript from Gemini)
+                if (sc.outputTranscription?.text) {
+                  clientWs.send(
+                    JSON.stringify({
+                      type: 'model_transcript',
+                      text: sc.outputTranscription.text,
+                    }),
+                  );
                 }
 
                 if (sc.modelTurn?.parts) {
@@ -373,6 +398,20 @@ export class GeminiLiveService {
                         data: msg.data,
                       },
                     ],
+                  },
+                }),
+              );
+            }
+            return;
+          }
+
+          // 1b. Audio stream end signal (when muting or pausing push-to-talk)
+          if (msg.type === 'audio_stream_end') {
+            if (geminiWs && geminiWs.readyState === WebSocket.OPEN && isLiveReady) {
+              geminiWs.send(
+                JSON.stringify({
+                  realtimeInput: {
+                    audioStreamEnd: true,
                   },
                 }),
               );
