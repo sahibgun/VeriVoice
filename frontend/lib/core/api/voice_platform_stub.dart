@@ -31,6 +31,7 @@ class VoicePlatformBridge {
   Future<bool> startLiveAudioStream({
     required void Function(String base64PcmChunk) onAudioChunk,
     required void Function(String error) onError,
+    void Function(double level)? onVolumeLevel,
   }) async {
     return false;
   }

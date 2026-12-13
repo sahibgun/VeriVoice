@@ -110,8 +110,9 @@ export class GeminiLiveService {
             clientWs.on('close', cleanup);
             clientWs.on('error', cleanup);
             // Configuration & model setup
-            const apiKey = config.geminiApiKey;
+            const apiKey = process.env.GEMINI_API_KEY?.trim() || config.geminiApiKey?.trim() || '';
             const model = config.geminiLiveModel || 'gemini-3.8-live';
+            const formattedModel = model.startsWith('models/') ? model : `models/${model}`;
             // Send initial connected event to client
             clientWs.send(JSON.stringify({
                 type: 'connected',
@@ -129,7 +130,7 @@ export class GeminiLiveService {
                         // Send BidiGenerateContentSetup
                         const setupMessage = {
                             setup: {
-                                model: `models/${model}`,
+                                model: formattedModel,
                                 generationConfig: {
                                     responseModalities: ['AUDIO'],
                                     speechConfig: {
@@ -148,8 +149,11 @@ export class GeminiLiveService {
                                         functionDeclarations: this.liveTools.getToolDeclarations(),
                                     },
                                 ],
+                                inputAudioTranscription: {},
+                                outputAudioTranscription: {},
                             },
                         };
+                        console.log('[GeminiLive] Sending BidiGenerateContentSetup:', JSON.stringify(setupMessage, null, 2));
                         geminiWs?.send(JSON.stringify(setupMessage));
                     });
                     geminiWs.on('message', async (data) => {
@@ -157,9 +161,17 @@ export class GeminiLiveService {
                             return;
                         try {
                             const msg = JSON.parse(data.toString());
+                            console.log('[GeminiLive] Upstream message keys:', Object.keys(msg));
                             // 1. Setup complete
                             if (msg.setupComplete) {
+                                console.log('[GeminiLive] Handshake successful! setupComplete received.');
                                 isLiveReady = true;
+                                clientWs.send(JSON.stringify({
+                                    type: 'setup_complete',
+                                    model,
+                                    voice: requestedVoice,
+                                    system: 'VeriVoice Assisted Live Session Active',
+                                }));
                                 clientWs.send(JSON.stringify({
                                     type: 'ready',
                                     model,
@@ -176,6 +188,16 @@ export class GeminiLiveService {
                                         type: 'interrupted',
                                         message: 'Barge-in: AI audio cut off.',
                                     }));
+                                }
+                                if (sc.userTurn?.parts) {
+                                    for (const part of sc.userTurn.parts) {
+                                        if (part.text) {
+                                            clientWs.send(JSON.stringify({
+                                                type: 'user_transcript_confirmed',
+                                                text: part.text,
+                                            }));
+                                        }
+                                    }
                                 }
                                 if (sc.modelTurn?.parts) {
                                     for (const part of sc.modelTurn.parts) {
@@ -240,13 +262,28 @@ export class GeminiLiveService {
                     });
                     geminiWs.on('error', (err) => {
                         console.warn('[GeminiLive] Upstream WebSocket error:', err.message);
+                        if (sessionActive && clientWs.readyState === WebSocket.OPEN) {
+                            clientWs.send(JSON.stringify({
+                                type: 'upstream_error',
+                                message: `Gemini Live upstream error: ${err.message}`,
+                            }));
+                        }
                         // Fallback to grounded conversational mode if upstream disconnected
                         if (!isLiveReady) {
                             this.enableGroundedFallback(clientWs, user, requestedVoice);
                         }
                     });
                     geminiWs.on('close', (code, reason) => {
-                        console.log(`[GeminiLive] Upstream closed (${code}: ${reason.toString()})`);
+                        const reasonStr = reason ? reason.toString() : '';
+                        console.log(`[GeminiLive] Upstream closed (${code}: ${reasonStr})`);
+                        if (sessionActive && clientWs.readyState === WebSocket.OPEN) {
+                            clientWs.send(JSON.stringify({
+                                type: 'upstream_closed',
+                                code,
+                                reason: reasonStr,
+                                message: `Gemini Live connection closed (${code}): ${reasonStr || 'Session terminated'}`,
+                            }));
+                        }
                         if (sessionActive && clientWs.readyState === WebSocket.OPEN && !isLiveReady) {
                             this.enableGroundedFallback(clientWs, user, requestedVoice);
                         }

@@ -90,6 +90,11 @@ class _AssistedLiveCompanionDrawerState
           // 1. Live Session Top Control & Visualizer Bar
           _buildLiveHeader(state, notifier),
 
+          // Diagnostic Error Banner if Live WebSocket fails or disconnects
+          if (state.liveErrorMessage != null || state.liveSessionStatus == 'error') ...[
+            _buildErrorBanner(state, notifier),
+          ],
+
           const Divider(height: 1, color: VeriVoiceColors.outlineVariant),
 
           // 2. Main Live Body (Split View on Desktop, Stacked on Mobile)
@@ -162,8 +167,13 @@ class _AssistedLiveCompanionDrawerState
         statusTitle = 'Connecting to Gemini Live...';
         statusSubtitle = 'Establishing bidirectional audio WebSocket';
         break;
+      case 'error':
+        statusColor = VeriVoiceColors.error;
+        statusIcon = Icons.error_outline_rounded;
+        statusTitle = 'Live Session Error';
+        statusSubtitle = state.liveErrorMessage ?? 'WebSocket disconnected';
+        break;
       case 'listening':
-      default:
         statusColor = state.isLiveMicMuted
             ? VeriVoiceColors.error
             : const Color(0xFF10B981); // Emerald
@@ -174,6 +184,13 @@ class _AssistedLiveCompanionDrawerState
             ? 'Microphone Muted'
             : 'Live • Listening (Speak Anytime)';
         statusSubtitle = 'Continuous 16kHz audio stream • Instant barge-in ready';
+        break;
+      case 'ready':
+      default:
+        statusColor = const Color(0xFFD97706); // Amber
+        statusIcon = Icons.sync_rounded;
+        statusTitle = 'Connecting to Gemini Live...';
+        statusSubtitle = 'Establishing bidirectional audio WebSocket';
         break;
     }
 
@@ -229,6 +246,10 @@ class _AssistedLiveCompanionDrawerState
                           color: statusColor,
                         ),
                       ),
+                      if (state.liveSessionStatus == 'listening' && !state.isLiveMicMuted) ...[
+                        const SizedBox(width: 8),
+                        _buildMicVolumeIndicator(state.liveMicLevel),
+                      ],
                       const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -353,6 +374,75 @@ class _AssistedLiveCompanionDrawerState
                 ),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMicVolumeIndicator(double level) {
+    final clamped = level.clamp(0.0, 1.0);
+    return Tooltip(
+      message: 'Mic Volume: ${(clamped * 100).toInt()}%',
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: List.generate(5, (i) {
+          final threshold = (i + 1) * 0.18;
+          final active = clamped >= threshold * 0.4;
+          final height = 6.0 + (i * 2.5);
+          return Container(
+            margin: const EdgeInsets.symmetric(horizontal: 1.2),
+            width: 3,
+            height: height,
+            decoration: BoxDecoration(
+              color: active
+                  ? const Color(0xFF10B981)
+                  : VeriVoiceColors.onSurfaceVariant.withValues(alpha: 0.25),
+              borderRadius: BorderRadius.circular(2),
+            ),
+          );
+        }),
+      ),
+    );
+  }
+
+  Widget _buildErrorBanner(VeriVoiceState state, VeriVoiceController notifier) {
+    final message = state.liveErrorMessage ?? 'Gemini Live encountered an error.';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      decoration: BoxDecoration(
+        color: VeriVoiceColors.errorContainer.withValues(alpha: 0.85),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.warning_amber_rounded,
+            color: VeriVoiceColors.error,
+            size: 20,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: SelectableText(
+              message,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: VeriVoiceColors.onErrorContainer,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton.tonalIcon(
+            onPressed: () => notifier.startAssistedLiveSession(voice: state.liveSessionVoice),
+            icon: const Icon(Icons.refresh_rounded, size: 15),
+            label: const Text('Retry', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: VeriVoiceColors.error,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
           ),
         ],
       ),

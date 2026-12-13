@@ -147,6 +147,8 @@ class VeriVoiceState {
   final List<LiveReferencedItem> liveReferencedItems;
   final bool isLiveMicMuted;
   final String? liveModelName;
+  final double liveMicLevel;
+  final String? liveErrorMessage;
 
   const VeriVoiceState({
     this.loading = false,
@@ -187,6 +189,8 @@ class VeriVoiceState {
     this.liveReferencedItems = const [],
     this.isLiveMicMuted = false,
     this.liveModelName,
+    this.liveMicLevel = 0.0,
+    this.liveErrorMessage,
   });
 
   VeriVoiceState copyWith({
@@ -235,6 +239,9 @@ class VeriVoiceState {
     List<LiveReferencedItem>? liveReferencedItems,
     bool? isLiveMicMuted,
     String? liveModelName,
+    double? liveMicLevel,
+    String? liveErrorMessage,
+    bool clearLiveError = false,
   }) {
     return VeriVoiceState(
       loading: loading ?? this.loading,
@@ -282,6 +289,8 @@ class VeriVoiceState {
       liveReferencedItems: liveReferencedItems ?? this.liveReferencedItems,
       isLiveMicMuted: isLiveMicMuted ?? this.isLiveMicMuted,
       liveModelName: liveModelName ?? this.liveModelName,
+      liveMicLevel: liveMicLevel ?? this.liveMicLevel,
+      liveErrorMessage: clearLiveError ? null : (liveErrorMessage ?? this.liveErrorMessage),
     );
   }
 }
@@ -291,6 +300,7 @@ class VeriVoiceController extends Notifier<VeriVoiceState> {
   StreamSubscription? _wsSub;
   WebSocketChannel? _liveWsChannel;
   StreamSubscription? _liveWsSub;
+  bool _isLiveSetupComplete = false;
   String _pendingVoicePrompt = '';
 
   VeriVoiceApiClient get _api => ref.read(apiClientProvider);
@@ -789,11 +799,14 @@ class VeriVoiceController extends Notifier<VeriVoiceState> {
     await interruptVoice();
 
     final chosenVoice = voice ?? state.liveSessionVoice;
+    _isLiveSetupComplete = false;
 
     state = state.copyWith(
       isLiveSessionActive: true,
       liveSessionStatus: 'connecting',
       liveSessionVoice: chosenVoice,
+      liveMicLevel: 0.0,
+      clearLiveError: true,
       clearError: true,
       liveTranscripts: [
         LiveTranscriptEntry(
@@ -830,12 +843,46 @@ class VeriVoiceController extends Notifier<VeriVoiceState> {
             if (type == 'connected') {
               final modelName = msg['model'] as String? ?? 'gemini-3.8-live';
               state = state.copyWith(
-                liveSessionStatus: 'ready',
+                liveSessionStatus: 'connecting',
                 liveModelName: modelName,
               );
-            } else if (type == 'ready') {
+            } else if (type == 'setup_complete' || type == 'ready') {
+              _isLiveSetupComplete = true;
+              final modelName = state.liveModelName ?? (msg['model'] as String?) ?? 'gemini-3.8-live';
+              final voiceName = (msg['voice'] as String?) ?? state.liveSessionVoice;
+              final list = List<LiveTranscriptEntry>.from(state.liveTranscripts);
+              list.add(LiveTranscriptEntry(
+                id: 'sys-${DateTime.now().millisecondsSinceEpoch}',
+                role: 'system',
+                text: 'Gemini Live connected ($modelName, $voiceName). Speak anytime!',
+                timestamp: DateTime.now(),
+              ));
               state = state.copyWith(
                 liveSessionStatus: 'listening',
+                liveTranscripts: list,
+                clearLiveError: true,
+              );
+            } else if (type == 'upstream_closed') {
+              final code = msg['code'];
+              final reason = msg['reason'] as String? ?? '';
+              _isLiveSetupComplete = false;
+              state = state.copyWith(
+                liveSessionStatus: 'error',
+                liveErrorMessage: 'Gemini Live closed (Code: $code${reason.isNotEmpty ? ': $reason' : ''})',
+              );
+            } else if (type == 'upstream_error') {
+              final errorMsg = msg['message'] as String? ?? 'Upstream error';
+              _isLiveSetupComplete = false;
+              state = state.copyWith(
+                liveSessionStatus: 'error',
+                liveErrorMessage: 'Gemini Live error: $errorMsg',
+              );
+            } else if (type == 'error') {
+              final errorMsg = msg['message'] as String? ?? 'Live error';
+              _isLiveSetupComplete = false;
+              state = state.copyWith(
+                liveSessionStatus: 'error',
+                liveErrorMessage: errorMsg,
               );
             } else if (type == 'audio') {
               final data = msg['data'] as String?;
@@ -920,15 +967,32 @@ class VeriVoiceController extends Notifier<VeriVoiceState> {
           } catch (_) {}
         },
         onError: (err) {
+          _isLiveSetupComplete = false;
           state = state.copyWith(
-            errorBanner: 'Live session connection error: $err',
-            liveSessionStatus: 'idle',
-            isLiveSessionActive: false,
+            liveErrorMessage: 'Live session connection error: $err',
+            liveSessionStatus: 'error',
           );
         },
         onDone: () {
-          if (state.isLiveSessionActive) {
-            stopAssistedLiveSession();
+          _isLiveSetupComplete = false;
+          final code = _liveWsChannel?.closeCode;
+          final reason = _liveWsChannel?.closeReason;
+          if (state.isLiveSessionActive && state.liveSessionStatus != 'idle') {
+            if (code != null && code != 1000 && code != 1005) {
+              state = state.copyWith(
+                liveSessionStatus: 'error',
+                liveErrorMessage:
+                    'Connection closed (Code: $code${reason != null && reason.isNotEmpty ? ': $reason' : ''})',
+              );
+            } else if (state.liveSessionStatus == 'connecting') {
+              state = state.copyWith(
+                liveSessionStatus: 'error',
+                liveErrorMessage:
+                    'Connection closed during handshake (Code: ${code ?? 'unknown'})',
+              );
+            } else {
+              stopAssistedLiveSession();
+            }
           }
         },
       );
@@ -936,7 +1000,7 @@ class VeriVoiceController extends Notifier<VeriVoiceState> {
       // 4. Start 16kHz continuous PCM microphone streaming
       await _voice.startLiveAudioStream(
         onAudioChunk: (base64Chunk) {
-          if (!state.isLiveSessionActive || state.isLiveMicMuted) return;
+          if (!_isLiveSetupComplete || !state.isLiveSessionActive || state.isLiveMicMuted) return;
           try {
             _liveWsChannel?.sink.add(jsonEncode({
               'type': 'audio_chunk',
@@ -944,22 +1008,29 @@ class VeriVoiceController extends Notifier<VeriVoiceState> {
             }));
           } catch (_) {}
         },
+        onVolumeLevel: (level) {
+          if (state.isLiveSessionActive) {
+            state = state.copyWith(liveMicLevel: level);
+          }
+        },
         onError: (err) {
           state = state.copyWith(
-            errorBanner: 'Microphone stream error: $err',
+            liveErrorMessage: 'Microphone stream error: $err',
+            liveSessionStatus: 'error',
           );
         },
       );
     } catch (e) {
+      _isLiveSetupComplete = false;
       state = state.copyWith(
-        errorBanner: 'Failed to start Live session: $e',
-        isLiveSessionActive: false,
-        liveSessionStatus: 'idle',
+        liveErrorMessage: 'Failed to start Live session: $e',
+        liveSessionStatus: 'error',
       );
     }
   }
 
   Future<void> stopAssistedLiveSession() async {
+    _isLiveSetupComplete = false;
     await _voice.stopLiveAudioStream();
     _voice.interruptLivePlayback();
     _liveWsSub?.cancel();
@@ -972,6 +1043,7 @@ class VeriVoiceController extends Notifier<VeriVoiceState> {
     state = state.copyWith(
       isLiveSessionActive: false,
       liveSessionStatus: 'idle',
+      liveMicLevel: 0.0,
       clearLiveToolCalling: true,
     );
   }

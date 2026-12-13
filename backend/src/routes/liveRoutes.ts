@@ -12,11 +12,12 @@ export function createLiveRouter(sessionManager: SessionManager): Router {
    * Returns available Gemini Live configuration (default model, voice, active state)
    */
   router.get('/config', auth, (req: AuthenticatedRequest, res) => {
+    const apiKey = process.env.GEMINI_API_KEY?.trim() || config.geminiApiKey?.trim();
     res.json({
       model: config.geminiLiveModel,
       defaultVoice: config.geminiLiveVoice || 'Aoede',
       availableVoices: ['Aoede', 'Kore', 'Fenrir', 'Puck', 'Charon'],
-      isLiveConfigured: Boolean(config.geminiApiKey),
+      isLiveConfigured: Boolean(apiKey),
       wsPath: '/ws/live',
     });
   });
@@ -28,6 +29,15 @@ export function createLiveRouter(sessionManager: SessionManager): Router {
   router.post('/token', auth, async (req: AuthenticatedRequest, res) => {
     const user = req.currentUser!;
     const requestedVoice = (req.body?.voice as string) || config.geminiLiveVoice || 'Aoede';
+    const apiKey = process.env.GEMINI_API_KEY?.trim() || config.geminiApiKey?.trim();
+
+    if (!apiKey) {
+      res.status(503).json({
+        error: 'MISSING_API_KEY',
+        message: 'GEMINI_API_KEY is not configured on the backend server.',
+      });
+      return;
+    }
 
     try {
       let googleAuthToken: string | undefined = undefined;

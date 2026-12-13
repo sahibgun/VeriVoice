@@ -1,5 +1,6 @@
 // VeriVoice Assisted Live Audio Engine (Web Audio API Bridge)
-// Provides 16kHz 16-bit PCM microphone capture and seamless 24kHz PCM scheduled playback with instant barge-in.
+// Provides 16kHz 16-bit PCM microphone capture via AudioWorklet (inline Blob) with live RMS volume meter
+// and seamless 24kHz PCM scheduled playback with instant barge-in.
 
 (function () {
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -9,6 +10,7 @@
       this.playbackContext = null;
       this.captureContext = null;
       this.mediaStream = null;
+      this.workletNode = null;
       this.processorNode = null;
       this.sourceNode = null;
       this.activeSources = new Set();
@@ -31,7 +33,7 @@
       }
     }
 
-    async startCapture(onChunkCallback, onErrorCallback) {
+    async startCapture(onChunkCallback, onErrorCallback, onLevelCallback) {
       this.unlock();
       this.stopCapture();
 
@@ -47,7 +49,7 @@
         });
         this.mediaStream = stream;
 
-        // Try creating 16kHz context if browser supports it
+        // Try creating 16kHz context if browser supports custom sample rates
         try {
           this.captureContext = new AudioContextClass({ sampleRate: 16000 });
         } catch (_) {
@@ -61,20 +63,29 @@
         const inputSampleRate = this.captureContext.sampleRate;
         this.sourceNode = this.captureContext.createMediaStreamSource(stream);
 
-        // Buffer size 4096 gives ~256ms chunk at 16kHz, low overhead and rock solid
-        this.processorNode = this.captureContext.createScriptProcessor(4096, 1, 1);
-
-        this.processorNode.onaudioprocess = (e) => {
+        const handlePcmFloats = (floatData) => {
           if (!this.isCapturing) return;
-          const inputData = e.inputBuffer.getChannelData(0);
-          
-          let samples16k;
-          if (inputSampleRate === 16000) {
-            samples16k = inputData;
-          } else {
-            samples16k = this._downsampleBuffer(inputData, inputSampleRate, 16000);
+
+          // Compute RMS volume level for live visualizer
+          let sumSquares = 0;
+          for (let i = 0; i < floatData.length; i++) {
+            sumSquares += floatData[i] * floatData[i];
+          }
+          const rms = Math.sqrt(sumSquares / floatData.length);
+          const normalizedLevel = Math.min(1.0, Math.max(0.0, rms * 4.5));
+          if (typeof onLevelCallback === 'function') {
+            onLevelCallback(normalizedLevel);
           }
 
+          // Downsample to 16kHz if needed
+          let samples16k;
+          if (inputSampleRate === 16000) {
+            samples16k = floatData;
+          } else {
+            samples16k = this._downsampleBuffer(floatData, inputSampleRate, 16000);
+          }
+
+          // Convert to 16-bit signed PCM (little-endian)
           const int16 = new Int16Array(samples16k.length);
           for (let i = 0; i < samples16k.length; i++) {
             const s = Math.max(-1, Math.min(1, samples16k[i]));
@@ -87,8 +98,67 @@
           }
         };
 
-        this.sourceNode.connect(this.processorNode);
-        this.processorNode.connect(this.captureContext.destination);
+        // Try AudioWorklet via inline Blob URL
+        let workletLoaded = false;
+        if (this.captureContext.audioWorklet && typeof this.captureContext.audioWorklet.addModule === 'function') {
+          try {
+            const workletCode = `
+              class LiveAudioRecorderProcessor extends AudioWorkletProcessor {
+                constructor() {
+                  super();
+                  this.bufferSize = 2048;
+                  this.buffer = new Float32Array(this.bufferSize);
+                  this.bufferIndex = 0;
+                }
+
+                process(inputs) {
+                  const input = inputs[0];
+                  if (input && input[0]) {
+                    const channel = input[0];
+                    for (let i = 0; i < channel.length; i++) {
+                      this.buffer[this.bufferIndex++] = channel[i];
+                      if (this.bufferIndex >= this.bufferSize) {
+                        this.port.postMessage(this.buffer.slice(0, this.bufferSize));
+                        this.bufferIndex = 0;
+                      }
+                    }
+                  }
+                  return true;
+                }
+              }
+              registerProcessor('live-audio-recorder-processor', LiveAudioRecorderProcessor);
+            `;
+            const blob = new Blob([workletCode], { type: 'application/javascript' });
+            const blobUrl = URL.createObjectURL(blob);
+            await this.captureContext.audioWorklet.addModule(blobUrl);
+            URL.revokeObjectURL(blobUrl);
+
+            this.workletNode = new AudioWorkletNode(this.captureContext, 'live-audio-recorder-processor');
+            this.workletNode.port.onmessage = (event) => {
+              handlePcmFloats(event.data);
+            };
+
+            this.sourceNode.connect(this.workletNode);
+            this.workletNode.connect(this.captureContext.destination);
+            workletLoaded = true;
+            console.log('[VeriVoiceLiveAudio] AudioWorklet initialized successfully.');
+          } catch (workletErr) {
+            console.warn('[VeriVoiceLiveAudio] AudioWorklet fallback to ScriptProcessor:', workletErr);
+          }
+        }
+
+        // Fallback to ScriptProcessor if AudioWorklet unavailable or failed
+        if (!workletLoaded) {
+          this.processorNode = this.captureContext.createScriptProcessor(2048, 1, 1);
+          this.processorNode.onaudioprocess = (e) => {
+            const inputData = e.inputBuffer.getChannelData(0);
+            handlePcmFloats(inputData);
+          };
+          this.sourceNode.connect(this.processorNode);
+          this.processorNode.connect(this.captureContext.destination);
+          console.log('[VeriVoiceLiveAudio] ScriptProcessor initialized as fallback.');
+        }
+
         this.isCapturing = true;
         return true;
       } catch (err) {
@@ -102,6 +172,12 @@
 
     stopCapture() {
       this.isCapturing = false;
+      if (this.workletNode) {
+        try {
+          this.workletNode.disconnect();
+        } catch (_) {}
+        this.workletNode = null;
+      }
       if (this.processorNode) {
         try {
           this.processorNode.disconnect();

@@ -409,6 +409,7 @@ class VoicePlatformBridge {
   Future<bool> startLiveAudioStream({
     required void Function(String base64PcmChunk) onAudioChunk,
     required void Function(String error) onError,
+    void Function(double level)? onVolumeLevel,
   }) async {
     unlockAudioContext();
     try {
@@ -427,10 +428,15 @@ class VoicePlatformBridge {
         onError(err.toDart);
       }).toJS;
 
+      final onLevelJS = ((JSNumber level) {
+        onVolumeLevel?.call(level.toDartDouble);
+      }).toJS;
+
       final promise = liveAudio.callMethod<JSPromise<JSBoolean>>(
         'startCapture'.toJS,
         onChunkJS,
         onErrorJS,
+        onLevelJS,
       );
       final result = await promise.toDart;
       return result.toDart;
