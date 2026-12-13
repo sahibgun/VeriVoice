@@ -6,8 +6,10 @@ import 'package:web/web.dart' as web;
 class VoicePlatformBridge {
   JSObject? _recognition;
   JSObject? _audioContext;
+  web.HTMLAudioElement? _fallbackAudioElement;
   bool _isListening = false;
   bool _isSpeaking = false;
+  bool _audioUnlocked = false;
 
   bool get isSupported {
     final win = web.window as JSObject;
@@ -16,14 +18,37 @@ class VoicePlatformBridge {
     return ctor != null && !ctor.isUndefinedOrNull;
   }
 
+  bool get isSpeechSynthesisSupported {
+    try {
+      final win = web.window as JSObject;
+      final synth = win.getProperty('speechSynthesis'.toJS);
+      return synth != null && !synth.isUndefinedOrNull;
+    } catch (_) {
+      return false;
+    }
+  }
+
   bool get isListening => _isListening;
   bool get isSpeaking => _isSpeaking;
 
-  /// Unlocks Web Audio playback context on a direct user gesture (click/keydown).
-  /// This prevents Chrome from blocking auto-spoken answers under its Autoplay Policy.
+  /// Synchronously unlocks mobile audio & speech synthesis on a direct user gesture
+  /// (e.g. click, tap, keydown). Must be invoked synchronously BEFORE any async await.
+  /// Solves iOS Safari & Android Chrome autoplay restrictions.
   void unlockAudioContext() {
     try {
       final win = web.window as JSObject;
+
+      // 1. Unlock Web SpeechSynthesis via a synchronous zero-volume utterance
+      if (isSpeechSynthesisSupported) {
+        final synth = web.window.speechSynthesis;
+        synth.cancel(); // Cleans any stale state
+        final emptyUtterance = web.SpeechSynthesisUtterance(' ');
+        emptyUtterance.volume = 0.0;
+        emptyUtterance.rate = 1.0;
+        synth.speak(emptyUtterance);
+      }
+
+      // 2. Unlock Web Audio Context
       final ctxCtor = win.getProperty('AudioContext'.toJS) ??
           win.getProperty('webkitAudioContext'.toJS);
       if (ctxCtor != null && !ctxCtor.isUndefinedOrNull) {
@@ -33,9 +58,74 @@ class VoicePlatformBridge {
           _audioContext!.callMethod('resume'.toJS);
         }
       }
-      // Also pre-warm speech synthesis engine
-      web.window.speechSynthesis.resume();
+
+      // 3. Prime reusable HTMLAudioElement for mobile playback fallback
+      if (_fallbackAudioElement == null) {
+        final audio = web.HTMLAudioElement();
+        // Silent 1-sample WAV or empty audio data URI
+        audio.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+        audio.volume = 0.01;
+        final playPromise = audio.play();
+        if (!playPromise.isUndefinedOrNull) {
+          (playPromise as JSObject).callMethod(
+            'catch'.toJS,
+            ((JSObject _) {}).toJS,
+          );
+        }
+        _fallbackAudioElement = audio;
+      }
+
+      _audioUnlocked = true;
     } catch (_) {}
+  }
+
+  /// Waits asynchronously for voices to be loaded if getVoices() returns empty.
+  Future<List<web.SpeechSynthesisVoice>> _getVoicesAsync() async {
+    final synth = web.window.speechSynthesis;
+    var voices = synth.getVoices();
+    if (voices.length > 0) {
+      final list = <web.SpeechSynthesisVoice>[];
+      for (var i = 0; i < voices.length; i++) {
+        list.add(voices[i]);
+      }
+      return list;
+    }
+
+    final completer = Completer<List<web.SpeechSynthesisVoice>>();
+    JSFunction? callback;
+
+    void cleanup() {
+      if (callback != null) {
+        synth.onvoiceschanged = null;
+      }
+    }
+
+    callback = ((web.Event _) {
+      cleanup();
+      final fresh = synth.getVoices();
+      final list = <web.SpeechSynthesisVoice>[];
+      for (var i = 0; i < fresh.length; i++) {
+        list.add(fresh[i]);
+      }
+      if (!completer.isCompleted) completer.complete(list);
+    }).toJS;
+
+    synth.onvoiceschanged = callback;
+
+    // Timeout fallback after 350ms so speech is never indefinitely blocked
+    Timer(const Duration(milliseconds: 350), () {
+      if (!completer.isCompleted) {
+        cleanup();
+        final fresh = synth.getVoices();
+        final list = <web.SpeechSynthesisVoice>[];
+        for (var i = 0; i < fresh.length; i++) {
+          list.add(fresh[i]);
+        }
+        completer.complete(list);
+      }
+    });
+
+    return completer.future;
   }
 
   /// Starts speech recognition synchronously inside the user's gesture event.
@@ -56,7 +146,7 @@ class VoicePlatformBridge {
       final ctor = win.getProperty('SpeechRecognition'.toJS) ??
           win.getProperty('webkitSpeechRecognition'.toJS);
       if (ctor == null || ctor.isUndefinedOrNull) {
-        onError('Browser does not support SpeechRecognition. Please use Google Chrome or Edge.');
+        onError('Voice speech recognition is not supported in this browser. Please use Chrome, Safari or Edge.');
         return false;
       }
 
@@ -69,7 +159,7 @@ class VoicePlatformBridge {
       }
 
       final rec = (ctor as JSFunction).callAsConstructor<JSObject>();
-      // continuous = false so Chrome provides a natural speech boundary when user pauses
+      // continuous = false gives clean natural pauses on mobile and desktop
       rec.setProperty('continuous'.toJS, false.toJS);
       rec.setProperty('interimResults'.toJS, true.toJS);
       rec.setProperty('maxAlternatives'.toJS, 1.toJS);
@@ -135,16 +225,16 @@ class VoicePlatformBridge {
           switch (errStr) {
             case 'not-allowed':
             case 'service-not-allowed':
-              humanMessage = 'Microphone permission denied. Please allow microphone access in your browser.';
+              humanMessage = 'Microphone permission denied. Tap the mic icon in your address bar or browser settings to allow access.';
               break;
             case 'no-speech':
               humanMessage = 'No speech detected. Please speak closer to your microphone.';
               break;
             case 'audio-capture':
-              humanMessage = 'No working microphone found on your system.';
+              humanMessage = 'No working microphone found on your mobile device.';
               break;
             case 'network':
-              humanMessage = 'Speech recognition network error. Check your internet connection.';
+              humanMessage = 'Speech recognition network error. Please verify your connection.';
               break;
             case 'aborted':
               return; // Normal user cancellation
@@ -199,57 +289,93 @@ class VoicePlatformBridge {
   }
 
   /// Speaks text using Web SpeechSynthesis.
-  /// Automatically strips markdown, citations, and URLs so speech sounds natural.
-  Future<void> speak(String text, {void Function()? onDone}) async {
+  /// Returns `true` if playback succeeded or `false` if autoplay was blocked by the browser.
+  Future<bool> speak(String text, {void Function()? onDone}) async {
     final cleanText = _cleanTextForSpeech(text);
     if (cleanText.trim().isEmpty) {
       onDone?.call();
-      return;
+      return true;
+    }
+
+    if (!isSpeechSynthesisSupported) {
+      onDone?.call();
+      return false;
     }
 
     try {
       final synth = web.window.speechSynthesis;
+      // Do NOT use pause()/resume() on mobile due to Android Chrome freeze bugs; use cancel()
       synth.cancel();
 
       _isSpeaking = true;
       final utterance = web.SpeechSynthesisUtterance(cleanText);
-      utterance.rate = 1.05;
+      utterance.rate = 1.0;
       utterance.pitch = 1.0;
+      utterance.volume = 1.0;
       utterance.lang = 'en-US';
 
-      // Pick best English voice if available
-      try {
-        final voices = synth.getVoices();
-        for (var i = 0; i < voices.length; i++) {
-          final v = voices[i];
-          if (v.lang.startsWith('en') && (v.name.contains('Google') || v.name.contains('Natural') || v.name.contains('Samantha'))) {
-            utterance.voice = v;
-            break;
+      // Asynchronously fetch voices without stalling
+      final voices = await _getVoicesAsync();
+      if (voices.isNotEmpty) {
+        // Priority 1: Match English voices by preferred quality
+        web.SpeechSynthesisVoice? matched;
+        for (final v in voices) {
+          final lang = v.lang.toLowerCase();
+          final name = v.name.toLowerCase();
+          if (lang.startsWith('en')) {
+            if (name.contains('google') ||
+                name.contains('natural') ||
+                name.contains('samantha') ||
+                name.contains('siri') ||
+                name.contains('karen') ||
+                name.contains('daniel')) {
+              matched = v;
+              break;
+            }
           }
         }
-      } catch (_) {}
+        // Priority 2: Any English voice
+        matched ??= voices.where((v) => v.lang.toLowerCase().startsWith('en')).firstOrNull;
+
+        if (matched != null) {
+          utterance.voice = matched;
+          utterance.lang = matched.lang;
+        }
+      }
+
+      final completer = Completer<bool>();
 
       utterance.onend = ((web.Event _) {
         _isSpeaking = false;
         onDone?.call();
+        if (!completer.isCompleted) completer.complete(true);
       }).toJS;
 
-      utterance.onerror = ((web.Event _) {
+      utterance.onerror = ((web.Event event) {
         _isSpeaking = false;
         onDone?.call();
+        if (!completer.isCompleted) completer.complete(false);
       }).toJS;
 
       synth.speak(utterance);
+      return await completer.future;
     } catch (e) {
       _isSpeaking = false;
       onDone?.call();
+      return false;
     }
   }
 
   Future<void> stopSpeaking() async {
     _isSpeaking = false;
     try {
-      web.window.speechSynthesis.cancel();
+      if (isSpeechSynthesisSupported) {
+        web.window.speechSynthesis.cancel();
+      }
+      if (_fallbackAudioElement != null) {
+        _fallbackAudioElement!.pause();
+        _fallbackAudioElement!.currentTime = 0;
+      }
     } catch (_) {}
   }
 

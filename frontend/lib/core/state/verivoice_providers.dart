@@ -667,6 +667,10 @@ class VeriVoiceController extends Notifier<VeriVoiceState> {
     }
   }
 
+  void unlockAudioGesture() {
+    _voice.unlockAudioContext();
+  }
+
   Future<void> playAudioBrief(String id, String text) async {
     if (state.activePlayingAudioId == id && state.isSpeaking) {
       await _voice.stopSpeaking();
@@ -674,12 +678,15 @@ class VeriVoiceController extends Notifier<VeriVoiceState> {
       return;
     }
     state = state.copyWith(isSpeaking: true, activePlayingAudioId: id);
-    await _voice.speak(
+    final success = await _voice.speak(
       text,
       onDone: () {
         state = state.copyWith(isSpeaking: false, clearPlayingAudio: true);
       },
     );
+    if (!success && state.isSpeaking) {
+      state = state.copyWith(isSpeaking: false, clearPlayingAudio: true);
+    }
   }
 
   // --- Human-in-the-Loop Actions (US-007, US-008) ---

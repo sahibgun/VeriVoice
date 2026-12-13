@@ -1,5 +1,6 @@
 class VoicePlatformBridge {
   bool get isSupported => false;
+  bool get isSpeechSynthesisSupported => false;
   bool get isListening => false;
   bool get isSpeaking => false;
 
@@ -18,8 +19,9 @@ class VoicePlatformBridge {
   Future<void> stopListening() async {}
   Future<void> abortListening() async {}
 
-  Future<void> speak(String text, {void Function()? onDone}) async {
+  Future<bool> speak(String text, {void Function()? onDone}) async {
     onDone?.call();
+    return true;
   }
 
   Future<void> stopSpeaking() async {}

@@ -405,6 +405,7 @@ Future<void> openSilentTextDialog(BuildContext context, WidgetRef ref) async {
             final q = ctrl.text.trim();
             if (q.isNotEmpty) {
               Navigator.of(ctx).pop();
+              ref.read(verivoiceProvider.notifier).unlockAudioGesture();
               ref.read(verivoiceProvider.notifier).navigateTo(AppSection.voiceHub);
               ref.read(verivoiceProvider.notifier).submitVoiceOrTextQuery(q);
             }

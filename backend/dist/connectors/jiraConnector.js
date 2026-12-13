@@ -1,3 +1,64 @@
+/**
+ * Safely converts any Jira field value (string, Atlassian Document Format JSON object,
+ * array, or null/undefined) into a clean plain text string.
+ */
+export function adfToPlainText(value) {
+    if (value == null) {
+        return '';
+    }
+    if (typeof value === 'string') {
+        return value;
+    }
+    if (typeof value === 'number' || typeof value === 'boolean') {
+        return String(value);
+    }
+    if (Array.isArray(value)) {
+        return value
+            .map((item) => adfToPlainText(item))
+            .filter((s) => s.length > 0)
+            .join('\n');
+    }
+    if (typeof value === 'object') {
+        // If it's a leaf text node
+        if (value.type === 'text' && typeof value.text === 'string') {
+            return value.text;
+        }
+        // Hard break / rule
+        if (value.type === 'hardBreak' || value.type === 'rule') {
+            return '\n';
+        }
+        // Block-level nodes whose child contents should be joined with newline
+        const blockTypes = new Set([
+            'doc',
+            'paragraph',
+            'heading',
+            'listItem',
+            'bulletList',
+            'orderedList',
+            'taskItem',
+            'taskList',
+            'blockquote',
+            'tableRow',
+            'codeBlock',
+        ]);
+        if (Array.isArray(value.content)) {
+            const isBlock = blockTypes.has(value.type);
+            const childTexts = value.content.map((child) => adfToPlainText(child));
+            return isBlock
+                ? childTexts.filter((s) => s.length > 0).join('\n')
+                : childTexts.join('');
+        }
+        // In case there's a text property directly on custom object
+        if (typeof value.text === 'string') {
+            return value.text;
+        }
+        if (typeof value.value === 'string') {
+            return value.value;
+        }
+        return '';
+    }
+    return '';
+}
 export class JiraConnector {
     store;
     config;
@@ -147,19 +208,10 @@ export class JiraConnector {
         // Convert issues to JiraStoryRecords
         const syncedStories = issues.map((issue) => {
             const f = issue.fields;
-            const summary = f.summary || issue.key;
-            let descText = '';
-            if (typeof f.description === 'string') {
-                descText = f.description;
-            }
-            else if (f.description && typeof f.description === 'object' && Array.isArray(f.description.content)) {
-                // Parse Atlassian Document Format (ADF) simple paragraphs
-                descText = f.description.content
-                    .map((node) => node.content?.map((c) => c.text || '').join('') || '')
-                    .join('\n');
-            }
+            const summary = (typeof f.summary === 'string' ? f.summary : adfToPlainText(f.summary)) || issue.key;
+            const descText = adfToPlainText(f.description);
             // Extract acceptance criteria from customfield_10016 or description
-            const rawAc = f.customfield_10016 || descText || '';
+            const rawAc = adfToPlainText(f.customfield_10016) || descText || '';
             const lines = rawAc
                 .split('\n')
                 .map((l) => l.trim())
@@ -187,15 +239,7 @@ export class JiraConnector {
             const rawComments = f.comment?.comments || [];
             const parsedComments = Array.isArray(rawComments)
                 ? rawComments.map((c) => {
-                    let bodyText = '';
-                    if (typeof c.body === 'string') {
-                        bodyText = c.body;
-                    }
-                    else if (c.body && typeof c.body === 'object' && Array.isArray(c.body.content)) {
-                        bodyText = c.body.content
-                            .map((node) => node.content?.map((item) => item.text || '').join('') || '')
-                            .join('\n');
-                    }
+                    const bodyText = adfToPlainText(c.body);
                     return {
                         author: c.author?.displayName || 'Teammate',
                         body: bodyText,
@@ -259,23 +303,16 @@ export class JiraConnector {
                 if (res.ok) {
                     const json = await res.json();
                     const fields = json.fields || {};
-                    let descText = '';
-                    if (typeof fields.description === 'string') {
-                        descText = fields.description;
-                    }
-                    else if (fields.description?.content) {
-                        descText = fields.description.content
-                            .map((node) => node.content?.map((c) => c.text || '').join('') || '')
-                            .join('\n');
-                    }
-                    const acText = fields.customfield_10016 || descText || '';
-                    const lines = acText
+                    const summary = (typeof fields.summary === 'string' ? fields.summary : adfToPlainText(fields.summary)) || '';
+                    const descText = adfToPlainText(fields.description);
+                    const rawAc = adfToPlainText(fields.customfield_10016) || descText || '';
+                    const lines = rawAc
                         .split('\n')
                         .map((l) => l.trim())
                         .filter((l) => l.length > 0 && !l.toLowerCase().startsWith('acceptance criteria'));
                     return {
                         issueKey: json.key,
-                        summary: fields.summary || '',
+                        summary,
                         description: descText,
                         status: fields.status?.name || 'Open',
                         acceptanceCriteria: lines.length > 0 ? lines : ['No AC specified.'],

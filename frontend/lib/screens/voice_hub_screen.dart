@@ -112,6 +112,7 @@ class _VoiceHubScreenState extends ConsumerState<VoiceHubScreen> {
                         ),
                         onSubmitted: (val) {
                           if (val.trim().isNotEmpty) {
+                            notifier.unlockAudioGesture();
                             notifier.submitVoiceOrTextQuery(val);
                             _inputCtrl.clear();
                           }
@@ -124,6 +125,7 @@ class _VoiceHubScreenState extends ConsumerState<VoiceHubScreen> {
                           ? null
                           : () {
                               if (_inputCtrl.text.trim().isNotEmpty) {
+                                notifier.unlockAudioGesture();
                                 notifier.submitVoiceOrTextQuery(_inputCtrl.text);
                                 _inputCtrl.clear();
                               }
@@ -182,39 +184,54 @@ class _VoiceHubScreenState extends ConsumerState<VoiceHubScreen> {
                     if (state.sprints.isNotEmpty)
                       _QuickPromptChip(
                         label: 'Audit ${state.sprints.first.name}',
-                        onTap: () => notifier.submitVoiceOrTextQuery(
-                          'Audit the checkout stories marked Done in ${state.sprints.first.name}',
-                        ),
+                        onTap: () {
+                          notifier.unlockAudioGesture();
+                          notifier.submitVoiceOrTextQuery(
+                            'Audit the checkout stories marked Done in ${state.sprints.first.name}',
+                          );
+                        },
                       )
                     else
                       _QuickPromptChip(
                         label: 'Check Sprint Status',
-                        onTap: () => notifier.submitVoiceOrTextQuery(
-                          'What is the status of our active sprint?',
-                        ),
+                        onTap: () {
+                          notifier.unlockAudioGesture();
+                          notifier.submitVoiceOrTextQuery(
+                            'What is the status of our active sprint?',
+                          );
+                        },
                       ),
                     if (state.audits.isNotEmpty) ...[
                       _QuickPromptChip(
                         label: 'What\'s blocking ${state.audits.first.jiraIssueKey}?',
-                        onTap: () => notifier.submitVoiceOrTextQuery(
-                          "What's blocking ${state.audits.first.jiraIssueKey} before sprint cutoff?",
-                        ),
+                        onTap: () {
+                          notifier.unlockAudioGesture();
+                          notifier.submitVoiceOrTextQuery(
+                            "What's blocking ${state.audits.first.jiraIssueKey} before sprint cutoff?",
+                          );
+                        },
                       ),
                       if (state.audits.length > 1)
                         _QuickPromptChip(
                           label: 'Audit ${state.audits[1].jiraIssueKey}',
-                          onTap: () => notifier.submitVoiceOrTextQuery(
-                            'Audit ${state.audits[1].jiraIssueKey}',
-                          ),
+                          onTap: () {
+                            notifier.unlockAudioGesture();
+                            notifier.submitVoiceOrTextQuery(
+                              'Audit ${state.audits[1].jiraIssueKey}',
+                            );
+                          },
                         ),
                     ],
                     _QuickPromptChip(
                       label: 'Dictate Post-Call Note',
-                      onTap: () => notifier.submitVoiceOrTextQuery(
-                        state.audits.isNotEmpty
-                            ? 'Stepped out of team sync. Agreed to review ${state.audits.first.jiraIssueKey} before Friday demo.'
-                            : 'Stepped out of client sync. Discussed sprint commitments and deliverables.',
-                      ),
+                      onTap: () {
+                        notifier.unlockAudioGesture();
+                        notifier.submitVoiceOrTextQuery(
+                          state.audits.isNotEmpty
+                              ? 'Stepped out of team sync. Agreed to review ${state.audits.first.jiraIssueKey} before Friday demo.'
+                              : 'Stepped out of client sync. Discussed sprint commitments and deliverables.',
+                        );
+                      },
                     ),
                   ],
                 ),
