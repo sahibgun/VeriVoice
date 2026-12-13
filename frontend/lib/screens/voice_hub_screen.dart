@@ -4,6 +4,7 @@ import '../core/models/models.dart';
 import '../core/state/verivoice_providers.dart';
 import '../core/theme/verivoice_theme.dart';
 import '../widgets/action_draft_card.dart';
+import '../widgets/assisted_live_companion_drawer.dart';
 import '../widgets/citation_chip.dart';
 import '../widgets/pipeline_stepper.dart';
 import '../widgets/status_badges.dart';
@@ -161,7 +162,34 @@ class _VoiceHubScreenState extends ConsumerState<VoiceHubScreen> {
                           size: 18,
                         ),
                         label: Text(
-                          state.isListening ? 'Listening (Tap to Send)' : 'Voice Mic',
+                          state.isListening ? 'Listening (Tap to Send)' : 'Push to Talk',
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton.icon(
+                        onPressed: () {
+                          if (state.isLiveSessionActive) {
+                            notifier.stopAssistedLiveSession();
+                          } else {
+                            notifier.startAssistedLiveSession();
+                          }
+                        },
+                        style: FilledButton.styleFrom(
+                          backgroundColor: state.isLiveSessionActive
+                              ? VeriVoiceColors.error
+                              : const Color(0xFF4F46E5),
+                          foregroundColor: Colors.white,
+                        ),
+                        icon: Icon(
+                          state.isLiveSessionActive
+                              ? Icons.call_end
+                              : Icons.stream_rounded,
+                          size: 18,
+                        ),
+                        label: Text(
+                          state.isLiveSessionActive
+                              ? 'End Live Session'
+                              : 'Start Assisted Live Session',
                         ),
                       ),
                       if (state.isSpeaking || state.isProcessing) ...[
@@ -176,6 +204,64 @@ class _VoiceHubScreenState extends ConsumerState<VoiceHubScreen> {
                     ],
                   ],
                 ),
+                if (!isDesktop) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: () {
+                            if (state.isLiveSessionActive) {
+                              notifier.stopAssistedLiveSession();
+                            } else {
+                              notifier.startAssistedLiveSession();
+                            }
+                          },
+                          style: FilledButton.styleFrom(
+                            backgroundColor: state.isLiveSessionActive
+                                ? VeriVoiceColors.error
+                                : const Color(0xFF4F46E5),
+                            foregroundColor: Colors.white,
+                          ),
+                          icon: Icon(
+                            state.isLiveSessionActive
+                                ? Icons.call_end
+                                : Icons.stream_rounded,
+                            size: 16,
+                          ),
+                          label: Text(
+                            state.isLiveSessionActive
+                                ? 'End Live Session'
+                                : 'Assisted Live Session',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton.tonalIcon(
+                        onPressed: () {
+                          if (state.isListening) {
+                            notifier.stopPushToTalkAndExecute();
+                          } else {
+                            notifier.startPushToTalk();
+                          }
+                        },
+                        style: FilledButton.styleFrom(
+                          backgroundColor: state.isListening
+                              ? VeriVoiceColors.error
+                              : VeriVoiceColors.primaryFixed,
+                          foregroundColor: state.isListening
+                              ? Colors.white
+                              : VeriVoiceColors.onPrimaryFixed,
+                        ),
+                        icon: Icon(
+                          state.isListening ? Icons.graphic_eq : Icons.mic,
+                          size: 16,
+                        ),
+                        label: Text(state.isListening ? 'Stop' : 'Push to Talk'),
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 10),
                 Wrap(
                   spacing: 8,
@@ -240,6 +326,14 @@ class _VoiceHubScreenState extends ConsumerState<VoiceHubScreen> {
           ),
 
           const SizedBox(height: 20),
+
+          // Assisted Gemini Live Companion Drawer (Active Continuous Session)
+          if (state.isLiveSessionActive) ...[
+            AssistedLiveCompanionDrawer(
+              state: state,
+              notifier: notifier,
+            ),
+          ],
 
           // Mobile Horizontal Snap-Scroll Pending Action Items (matching Stitch Mobile Design)
           if (!isDesktop && pendingDrafts.isNotEmpty) ...[

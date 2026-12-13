@@ -52,6 +52,41 @@ export interface IGitHubConnector {
     branch: string;
     repoFullName: string;
   }>;
+  getRecentCommitsAndPrs?(
+    repoFullName?: string,
+    limit?: number,
+    branch?: string,
+    query?: string,
+  ): Promise<{
+    commits: Array<{
+      sha: string;
+      shortSha: string;
+      message: string;
+      author: string;
+      authorLogin?: string;
+      date: string;
+      url: string;
+      changedFiles?: Array<{
+        filename: string;
+        status: string;
+        additions: number;
+        deletions: number;
+        patch?: string;
+      }>;
+      stats?: { total: number; additions: number; deletions: number };
+    }>;
+    recentPrs: Array<{
+      prNumber: number;
+      title: string;
+      author: string;
+      branch: string;
+      merged: boolean;
+      state: string;
+      url: string;
+      updatedAt: string;
+    }>;
+    repoFullName: string;
+  }>;
 }
 
 export interface IEmailConnector {

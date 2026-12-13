@@ -312,8 +312,10 @@ export class VoiceOrchestrator {
     };
   }
 
-  public attachWebSocket(server: HttpServer): WebSocketServer {
-    const wss = new WebSocketServer({ server, path: '/ws/voice' });
+  public attachWebSocket(server?: HttpServer, options?: { noServer?: boolean }): WebSocketServer {
+    const wss = options?.noServer
+      ? new WebSocketServer({ noServer: true })
+      : new WebSocketServer(server ? { server, path: '/ws/voice' } : { noServer: true });
 
     wss.on('connection', (ws, req) => {
       const url = new URL(req.url || '', 'http://localhost');

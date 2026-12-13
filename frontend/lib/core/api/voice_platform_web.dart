@@ -30,6 +30,7 @@ class VoicePlatformBridge {
 
   bool get isListening => _isListening;
   bool get isSpeaking => _isSpeaking;
+  bool get isAudioUnlocked => _audioUnlocked;
 
   /// Synchronously unlocks mobile audio & speech synthesis on a direct user gesture
   /// (e.g. click, tap, keydown). Must be invoked synchronously BEFORE any async await.
@@ -73,6 +74,12 @@ class VoicePlatformBridge {
           );
         }
         _fallbackAudioElement = audio;
+      }
+
+      // 4. Unlock Live Audio Engine
+      final liveAudio = win.getProperty('VeriVoiceLiveAudio'.toJS) as JSObject?;
+      if (liveAudio != null && !liveAudio.isUndefinedOrNull) {
+        liveAudio.callMethod('unlock'.toJS);
       }
 
       _audioUnlocked = true;
@@ -394,5 +401,89 @@ class VoicePlatformBridge {
     // Replace multiple newlines or spaces with single space
     text = text.replaceAll(RegExp(r'\s+'), ' ').trim();
     return text;
+  }
+
+  // ==================== ASSISTED GEMINI LIVE METHODS ====================
+
+  /// Starts streaming 16kHz 16-bit PCM microphone chunks for Assisted Live mode.
+  Future<bool> startLiveAudioStream({
+    required void Function(String base64PcmChunk) onAudioChunk,
+    required void Function(String error) onError,
+  }) async {
+    unlockAudioContext();
+    try {
+      final win = web.window as JSObject;
+      final liveAudio = win.getProperty('VeriVoiceLiveAudio'.toJS) as JSObject?;
+      if (liveAudio == null || liveAudio.isUndefinedOrNull) {
+        onError('Live audio engine not initialized');
+        return false;
+      }
+
+      final onChunkJS = ((JSString chunk) {
+        onAudioChunk(chunk.toDart);
+      }).toJS;
+
+      final onErrorJS = ((JSString err) {
+        onError(err.toDart);
+      }).toJS;
+
+      final promise = liveAudio.callMethod<JSPromise<JSBoolean>>(
+        'startCapture'.toJS,
+        onChunkJS,
+        onErrorJS,
+      );
+      final result = await promise.toDart;
+      return result.toDart;
+    } catch (e) {
+      onError('Microphone capture error: $e');
+      return false;
+    }
+  }
+
+  /// Stops streaming microphone chunks.
+  Future<void> stopLiveAudioStream() async {
+    try {
+      final win = web.window as JSObject;
+      final liveAudio = win.getProperty('VeriVoiceLiveAudio'.toJS) as JSObject?;
+      if (liveAudio != null && !liveAudio.isUndefinedOrNull) {
+        liveAudio.callMethod('stopCapture'.toJS);
+      }
+    } catch (_) {}
+  }
+
+  /// Decodes and schedules incoming 24kHz 16-bit mono PCM chunks from Gemini Live.
+  void playLivePcmChunk(String base64Chunk) {
+    try {
+      final win = web.window as JSObject;
+      final liveAudio = win.getProperty('VeriVoiceLiveAudio'.toJS) as JSObject?;
+      if (liveAudio != null && !liveAudio.isUndefinedOrNull) {
+        liveAudio.callMethod('queuePlaybackChunk'.toJS, base64Chunk.toJS);
+      }
+    } catch (_) {}
+  }
+
+  /// Immediately cuts off scheduled/playing AI audio for instant barge-in.
+  void interruptLivePlayback() {
+    try {
+      final win = web.window as JSObject;
+      final liveAudio = win.getProperty('VeriVoiceLiveAudio'.toJS) as JSObject?;
+      if (liveAudio != null && !liveAudio.isUndefinedOrNull) {
+        liveAudio.callMethod('interruptPlayback'.toJS);
+      }
+    } catch (_) {}
+  }
+
+  /// Subscribes to speaking state updates (true when PCM is playing out of speaker).
+  void setLiveSpeakingListener(void Function(bool isSpeaking) onSpeakingStateChange) {
+    try {
+      final win = web.window as JSObject;
+      final liveAudio = win.getProperty('VeriVoiceLiveAudio'.toJS) as JSObject?;
+      if (liveAudio != null && !liveAudio.isUndefinedOrNull) {
+        final callback = ((JSBoolean speaking) {
+          onSpeakingStateChange(speaking.toDart);
+        }).toJS;
+        liveAudio.setProperty('onSpeakingStateChange'.toJS, callback);
+      }
+    } catch (_) {}
   }
 }

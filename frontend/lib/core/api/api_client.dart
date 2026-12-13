@@ -98,6 +98,22 @@ class VeriVoiceApiClient {
     return WebSocketChannel.connect(uri);
   }
 
+  WebSocketChannel connectLiveSocket({String? voice}) {
+    final voiceParam = voice != null ? '&voice=${Uri.encodeComponent(voice)}' : '';
+    final uri = Uri.parse('$wsBaseUrl/ws/live?token=${token ?? ''}&platform=flutter$voiceParam');
+    return WebSocketChannel.connect(uri);
+  }
+
+  Future<Map<String, dynamic>> getLiveConfig() async {
+    return get('/api/live/config');
+  }
+
+  Future<Map<String, dynamic>> mintLiveToken({String? voice}) async {
+    return post('/api/live/token', {
+      if (voice != null) 'voice': voice,
+    });
+  }
+
   Map<String, dynamic> _handle(http.Response res) {
     final decoded = res.body.isNotEmpty
         ? jsonDecode(res.body) as Map<String, dynamic>

@@ -6,6 +6,8 @@ export const config = {
   geminiApiKey: process.env.GEMINI_API_KEY?.trim() || '',
   geminiFlashModel: process.env.GEMINI_FLASH_MODEL || 'gemini-3.8-flash',
   geminiProModel: process.env.GEMINI_PRO_MODEL || 'gemini-2.5-pro',
+  geminiLiveModel: process.env.GEMINI_LIVE_MODEL || 'gemini-3.8-live',
+  geminiLiveVoice: process.env.GEMINI_LIVE_VOICE || 'Aoede',
   podMonthlyCogsCapUsd: parseFloat(process.env.POD_MONTHLY_COGS_CAP_USD || '95'),
   corsOrigin: process.env.CORS_ORIGIN || '*',
   maxPrDiffChars: 24000,

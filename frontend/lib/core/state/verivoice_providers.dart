@@ -23,6 +23,55 @@ enum AppSection {
   adminConsole,
 }
 
+class LiveTranscriptEntry {
+  final String id;
+  final String role; // 'user' | 'model' | 'system'
+  final String text;
+  final DateTime timestamp;
+
+  const LiveTranscriptEntry({
+    required this.id,
+    required this.role,
+    required this.text,
+    required this.timestamp,
+  });
+}
+
+class LiveReferencedItem {
+  final String id;
+  final String type; // 'jira' | 'commit' | 'pr' | 'email' | 'code_file' | 'repo_tree'
+  final String title;
+  final String? subtitle;
+  final String? key;
+  final String? url;
+  final Map<String, dynamic> metadata;
+  final DateTime timestamp;
+
+  const LiveReferencedItem({
+    required this.id,
+    required this.type,
+    required this.title,
+    this.subtitle,
+    this.key,
+    this.url,
+    this.metadata = const {},
+    required this.timestamp,
+  });
+
+  factory LiveReferencedItem.fromJson(Map<String, dynamic> json) {
+    return LiveReferencedItem(
+      id: json['id'] as String? ?? 'ref-${DateTime.now().millisecondsSinceEpoch}',
+      type: json['type'] as String? ?? 'generic',
+      title: json['title'] as String? ?? '',
+      subtitle: json['subtitle'] as String?,
+      key: json['key'] as String?,
+      url: json['url'] as String?,
+      metadata: Map<String, dynamic>.from(json['metadata'] as Map? ?? {}),
+      timestamp: DateTime.now(),
+    );
+  }
+}
+
 class VoiceCardEntry {
   final String id;
   final String userPrompt;
@@ -89,6 +138,16 @@ class VeriVoiceState {
   final String? activePlayingAudioId;
   final List<VoiceCardEntry> voiceCards;
 
+  // Assisted Gemini Live session state
+  final bool isLiveSessionActive;
+  final String liveSessionStatus; // 'idle', 'connecting', 'ready', 'listening', 'thinking', 'speaking'
+  final String liveSessionVoice;
+  final String? liveToolCallingName;
+  final List<LiveTranscriptEntry> liveTranscripts;
+  final List<LiveReferencedItem> liveReferencedItems;
+  final bool isLiveMicMuted;
+  final String? liveModelName;
+
   const VeriVoiceState({
     this.loading = false,
     this.errorBanner,
@@ -120,6 +179,14 @@ class VeriVoiceState {
     this.liveTranscript = '',
     this.activePlayingAudioId,
     this.voiceCards = const [],
+    this.isLiveSessionActive = false,
+    this.liveSessionStatus = 'idle',
+    this.liveSessionVoice = 'Aoede',
+    this.liveToolCallingName,
+    this.liveTranscripts = const [],
+    this.liveReferencedItems = const [],
+    this.isLiveMicMuted = false,
+    this.liveModelName,
   });
 
   VeriVoiceState copyWith({
@@ -159,6 +226,15 @@ class VeriVoiceState {
     String? activePlayingAudioId,
     bool clearPlayingAudio = false,
     List<VoiceCardEntry>? voiceCards,
+    bool? isLiveSessionActive,
+    String? liveSessionStatus,
+    String? liveSessionVoice,
+    String? liveToolCallingName,
+    bool clearLiveToolCalling = false,
+    List<LiveTranscriptEntry>? liveTranscripts,
+    List<LiveReferencedItem>? liveReferencedItems,
+    bool? isLiveMicMuted,
+    String? liveModelName,
   }) {
     return VeriVoiceState(
       loading: loading ?? this.loading,
@@ -198,6 +274,14 @@ class VeriVoiceState {
           ? null
           : (activePlayingAudioId ?? this.activePlayingAudioId),
       voiceCards: voiceCards ?? this.voiceCards,
+      isLiveSessionActive: isLiveSessionActive ?? this.isLiveSessionActive,
+      liveSessionStatus: liveSessionStatus ?? this.liveSessionStatus,
+      liveSessionVoice: liveSessionVoice ?? this.liveSessionVoice,
+      liveToolCallingName: clearLiveToolCalling ? null : (liveToolCallingName ?? this.liveToolCallingName),
+      liveTranscripts: liveTranscripts ?? this.liveTranscripts,
+      liveReferencedItems: liveReferencedItems ?? this.liveReferencedItems,
+      isLiveMicMuted: isLiveMicMuted ?? this.isLiveMicMuted,
+      liveModelName: liveModelName ?? this.liveModelName,
     );
   }
 }
@@ -205,6 +289,8 @@ class VeriVoiceState {
 class VeriVoiceController extends Notifier<VeriVoiceState> {
   WebSocketChannel? _wsChannel;
   StreamSubscription? _wsSub;
+  WebSocketChannel? _liveWsChannel;
+  StreamSubscription? _liveWsSub;
   String _pendingVoicePrompt = '';
 
   VeriVoiceApiClient get _api => ref.read(apiClientProvider);
@@ -215,6 +301,10 @@ class VeriVoiceController extends Notifier<VeriVoiceState> {
     ref.onDispose(() {
       _wsSub?.cancel();
       _wsChannel?.sink.close();
+      _liveWsSub?.cancel();
+      _liveWsChannel?.sink.close();
+      _voice.stopLiveAudioStream();
+      _voice.interruptLivePlayback();
     });
     Future.microtask(loadPersonas);
     return const VeriVoiceState();
@@ -687,6 +777,248 @@ class VeriVoiceController extends Notifier<VeriVoiceState> {
     if (!success && state.isSpeaking) {
       state = state.copyWith(isSpeaking: false, clearPlayingAudio: true);
     }
+  }
+
+  // ==================== ASSISTED GEMINI LIVE CONVERSATIONAL MODE ====================
+
+  Future<void> startAssistedLiveSession({String? voice}) async {
+    // 1. Immediately unlock browser AudioContext within user gesture
+    _voice.unlockAudioContext();
+
+    // 2. Stop any active push-to-talk speech or TTS
+    await interruptVoice();
+
+    final chosenVoice = voice ?? state.liveSessionVoice;
+
+    state = state.copyWith(
+      isLiveSessionActive: true,
+      liveSessionStatus: 'connecting',
+      liveSessionVoice: chosenVoice,
+      clearError: true,
+      liveTranscripts: [
+        LiveTranscriptEntry(
+          id: 'sys-${DateTime.now().millisecondsSinceEpoch}',
+          role: 'system',
+          text: 'Connecting to Gemini Live ($chosenVoice)...',
+          timestamp: DateTime.now(),
+        ),
+      ],
+    );
+
+    // 3. Connect Live WebSocket
+    _liveWsSub?.cancel();
+    _liveWsChannel?.sink.close();
+
+    try {
+      _liveWsChannel = _api.connectLiveSocket(voice: chosenVoice);
+
+      // Listen for speaker playback state changes
+      _voice.setLiveSpeakingListener((isSpeaking) {
+        if (state.isLiveSessionActive) {
+          if (!isSpeaking && state.liveSessionStatus == 'speaking') {
+            state = state.copyWith(liveSessionStatus: 'listening');
+          }
+        }
+      });
+
+      _liveWsSub = _liveWsChannel!.stream.listen(
+        (raw) {
+          try {
+            final msg = jsonDecode(raw as String) as Map<String, dynamic>;
+            final type = msg['type'] as String?;
+
+            if (type == 'connected') {
+              final modelName = msg['model'] as String? ?? 'gemini-3.8-live';
+              state = state.copyWith(
+                liveSessionStatus: 'ready',
+                liveModelName: modelName,
+              );
+            } else if (type == 'ready') {
+              state = state.copyWith(
+                liveSessionStatus: 'listening',
+              );
+            } else if (type == 'audio') {
+              final data = msg['data'] as String?;
+              if (data != null && data.isNotEmpty) {
+                _voice.playLivePcmChunk(data);
+                state = state.copyWith(liveSessionStatus: 'speaking');
+              }
+            } else if (type == 'model_transcript') {
+              final text = (msg['text'] as String? ?? '').trim();
+              if (text.isNotEmpty) {
+                final list = List<LiveTranscriptEntry>.from(state.liveTranscripts);
+                // If last item is model turn, append or update
+                if (list.isNotEmpty && list.last.role == 'model') {
+                  final last = list.removeLast();
+                  list.add(LiveTranscriptEntry(
+                    id: last.id,
+                    role: 'model',
+                    text: '${last.text} $text'.trim(),
+                    timestamp: DateTime.now(),
+                  ));
+                } else {
+                  list.add(LiveTranscriptEntry(
+                    id: 'mod-${DateTime.now().millisecondsSinceEpoch}',
+                    role: 'model',
+                    text: text,
+                    timestamp: DateTime.now(),
+                  ));
+                }
+                state = state.copyWith(liveTranscripts: list);
+              }
+            } else if (type == 'user_transcript_confirmed') {
+              final text = (msg['text'] as String? ?? '').trim();
+              if (text.isNotEmpty) {
+                final list = List<LiveTranscriptEntry>.from(state.liveTranscripts);
+                list.add(LiveTranscriptEntry(
+                  id: 'usr-${DateTime.now().millisecondsSinceEpoch}',
+                  role: 'user',
+                  text: text,
+                  timestamp: DateTime.now(),
+                ));
+                state = state.copyWith(liveTranscripts: list);
+              }
+            } else if (type == 'tool_calling') {
+              final tool = msg['tool'] as String?;
+              state = state.copyWith(
+                liveSessionStatus: 'thinking',
+                liveToolCallingName: tool,
+              );
+            } else if (type == 'context_referenced') {
+              final itemJson = msg['item'] as Map<String, dynamic>?;
+              if (itemJson != null) {
+                final item = LiveReferencedItem.fromJson(itemJson);
+                // Avoid duplicates by key or title
+                final existing = state.liveReferencedItems;
+                final alreadyExists = existing.any((e) =>
+                    (e.key != null && e.key == item.key) ||
+                    (e.title.isNotEmpty && e.title == item.title));
+                if (!alreadyExists) {
+                  state = state.copyWith(
+                    liveReferencedItems: [item, ...existing],
+                  );
+                }
+              }
+            } else if (type == 'interrupted') {
+              _voice.interruptLivePlayback();
+              state = state.copyWith(
+                liveSessionStatus: 'listening',
+                clearLiveToolCalling: true,
+              );
+            } else if (type == 'turn_complete') {
+              state = state.copyWith(
+                liveSessionStatus: 'listening',
+                clearLiveToolCalling: true,
+              );
+            } else if (type == 'session_revoked') {
+              stopAssistedLiveSession();
+              state = state.copyWith(
+                sessionExpired: true,
+                errorBanner: msg['message'] as String? ?? 'SSO Session Revoked',
+              );
+            }
+          } catch (_) {}
+        },
+        onError: (err) {
+          state = state.copyWith(
+            errorBanner: 'Live session connection error: $err',
+            liveSessionStatus: 'idle',
+            isLiveSessionActive: false,
+          );
+        },
+        onDone: () {
+          if (state.isLiveSessionActive) {
+            stopAssistedLiveSession();
+          }
+        },
+      );
+
+      // 4. Start 16kHz continuous PCM microphone streaming
+      await _voice.startLiveAudioStream(
+        onAudioChunk: (base64Chunk) {
+          if (!state.isLiveSessionActive || state.isLiveMicMuted) return;
+          try {
+            _liveWsChannel?.sink.add(jsonEncode({
+              'type': 'audio_chunk',
+              'data': base64Chunk,
+            }));
+          } catch (_) {}
+        },
+        onError: (err) {
+          state = state.copyWith(
+            errorBanner: 'Microphone stream error: $err',
+          );
+        },
+      );
+    } catch (e) {
+      state = state.copyWith(
+        errorBanner: 'Failed to start Live session: $e',
+        isLiveSessionActive: false,
+        liveSessionStatus: 'idle',
+      );
+    }
+  }
+
+  Future<void> stopAssistedLiveSession() async {
+    await _voice.stopLiveAudioStream();
+    _voice.interruptLivePlayback();
+    _liveWsSub?.cancel();
+    _liveWsSub = null;
+    try {
+      _liveWsChannel?.sink.close();
+    } catch (_) {}
+    _liveWsChannel = null;
+
+    state = state.copyWith(
+      isLiveSessionActive: false,
+      liveSessionStatus: 'idle',
+      clearLiveToolCalling: true,
+    );
+  }
+
+  void toggleLiveMicMute() {
+    final newMute = !state.isLiveMicMuted;
+    state = state.copyWith(isLiveMicMuted: newMute);
+  }
+
+  void setLiveSessionVoice(String voice) {
+    state = state.copyWith(liveSessionVoice: voice);
+  }
+
+  void interruptLiveSession() {
+    _voice.interruptLivePlayback();
+    try {
+      _liveWsChannel?.sink.add(jsonEncode({'type': 'interrupt'}));
+    } catch (_) {}
+    state = state.copyWith(
+      liveSessionStatus: 'listening',
+      clearLiveToolCalling: true,
+    );
+  }
+
+  void sendLiveTextMessage(String text) {
+    if (text.trim().isEmpty) return;
+    try {
+      _liveWsChannel?.sink.add(jsonEncode({
+        'type': 'text_query',
+        'text': text.trim(),
+      }));
+      final list = List<LiveTranscriptEntry>.from(state.liveTranscripts);
+      list.add(LiveTranscriptEntry(
+        id: 'usr-${DateTime.now().millisecondsSinceEpoch}',
+        role: 'user',
+        text: text.trim(),
+        timestamp: DateTime.now(),
+      ));
+      state = state.copyWith(
+        liveTranscripts: list,
+        liveSessionStatus: 'thinking',
+      );
+    } catch (_) {}
+  }
+
+  void clearLiveReferencedContext() {
+    state = state.copyWith(liveReferencedItems: const []);
   }
 
   // --- Human-in-the-Loop Actions (US-007, US-008) ---

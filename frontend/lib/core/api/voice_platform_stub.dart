@@ -3,6 +3,7 @@ class VoicePlatformBridge {
   bool get isSpeechSynthesisSupported => false;
   bool get isListening => false;
   bool get isSpeaking => false;
+  bool get isAudioUnlocked => false;
 
   void unlockAudioContext() {}
 
@@ -25,4 +26,20 @@ class VoicePlatformBridge {
   }
 
   Future<void> stopSpeaking() async {}
+
+  // Assisted Gemini Live methods
+  Future<bool> startLiveAudioStream({
+    required void Function(String base64PcmChunk) onAudioChunk,
+    required void Function(String error) onError,
+  }) async {
+    return false;
+  }
+
+  Future<void> stopLiveAudioStream() async {}
+
+  void playLivePcmChunk(String base64Chunk) {}
+
+  void interruptLivePlayback() {}
+
+  void setLiveSpeakingListener(void Function(bool isSpeaking) onSpeakingStateChange) {}
 }

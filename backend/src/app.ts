@@ -16,6 +16,7 @@ import { createSettingsRouter } from './routes/settingsRoutes.js';
 import { createSprintRouter } from './routes/sprintRoutes.js';
 import { createVoiceRouter } from './routes/voiceRoutes.js';
 import { createConnectorsRouter } from './routes/connectorsRoutes.js';
+import { createLiveRouter } from './routes/liveRoutes.js';
 import { JiraConnector } from './connectors/jiraConnector.js';
 import { GitHubConnector } from './connectors/githubConnector.js';
 import { GmailConnector } from './connectors/gmailConnector.js';
@@ -29,6 +30,8 @@ import { VoiceOrchestrator } from './services/voiceOrchestrator.js';
 import { WriteExecutor } from './services/writeExecutor.js';
 import { KnowledgeBaseService } from './services/knowledgeBaseService.js';
 import { GroundedQueryEngine } from './services/groundedQueryEngine.js';
+import { GeminiLiveToolsService } from './services/geminiLiveTools.js';
+import { GeminiLiveService } from './services/geminiLiveService.js';
 
 export interface VeriVoiceAppContext {
   app: express.Express;
@@ -36,6 +39,7 @@ export interface VeriVoiceAppContext {
   store: VeriVoiceStore;
   sessionManager: SessionManager;
   voiceOrchestrator: VoiceOrchestrator;
+  geminiLiveService: GeminiLiveService;
 }
 
 export function createVeriVoiceApp(persistPath?: string): VeriVoiceAppContext {
@@ -158,6 +162,8 @@ export function createVeriVoiceApp(persistPath?: string): VeriVoiceAppContext {
   const reportGenerator = new ReportGenerator(store, gemini, analytics);
   const kbService = new KnowledgeBaseService(store);
   const groundedQueryEngine = new GroundedQueryEngine(kbService, gemini);
+  const liveTools = new GeminiLiveToolsService(store, jiraConnector, githubConnector, gmailConnector);
+  const geminiLiveService = new GeminiLiveService(store, sessionManager, liveTools, analytics, groundedQueryEngine);
   const voiceOrchestrator = new VoiceOrchestrator(
     store,
     sessionManager,
@@ -192,6 +198,7 @@ export function createVeriVoiceApp(persistPath?: string): VeriVoiceAppContext {
   app.use('/api/settings', createSettingsRouter(store, sessionManager));
   app.use('/api/admin', createAdminRouter(store, sessionManager, analytics));
   app.use('/api/voice', createVoiceRouter(sessionManager, voiceOrchestrator));
+  app.use('/api/live', createLiveRouter(sessionManager));
 
   // Serve static Flutter Web frontend if available (e.g. Docker container / Cloud Run)
   const publicDir = path.resolve(process.cwd(), 'public');
@@ -222,7 +229,23 @@ export function createVeriVoiceApp(persistPath?: string): VeriVoiceAppContext {
   }
 
   const server = http.createServer(app);
-  voiceOrchestrator.attachWebSocket(server);
+  const voiceWss = voiceOrchestrator.attachWebSocket(undefined, { noServer: true });
+  const liveWss = geminiLiveService.attachWebSocket(undefined, { noServer: true });
 
-  return { app, server, store, sessionManager, voiceOrchestrator };
+  server.on('upgrade', (req, socket, head) => {
+    const url = new URL(req.url || '', 'http://localhost');
+    if (url.pathname === '/ws/voice') {
+      voiceWss.handleUpgrade(req, socket, head, (ws) => {
+        voiceWss.emit('connection', ws, req);
+      });
+    } else if (url.pathname === '/ws/live') {
+      liveWss.handleUpgrade(req, socket, head, (ws) => {
+        liveWss.emit('connection', ws, req);
+      });
+    } else {
+      socket.destroy();
+    }
+  });
+
+  return { app, server, store, sessionManager, voiceOrchestrator, geminiLiveService };
 }
