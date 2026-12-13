@@ -19,5 +19,5 @@ export const config = {
   githubRepo: process.env.GITHUB_REPO?.trim() || '',
   gmailClientId: process.env.GMAIL_CLIENT_ID?.trim() || '',
   gmailClientSecret: process.env.GMAIL_CLIENT_SECRET?.trim() || '',
-  gmailRedirectUri: process.env.GMAIL_REDIRECT_URI?.trim() || 'http://localhost:3001/api/connectors/gmail/oauth/callback',
+  gmailRedirectUri: process.env.GMAIL_REDIRECT_URI?.trim() || 'https://verivoice-581245425745.asia-south1.run.app/api/connectors/gmail/oauth/callback',
 };
