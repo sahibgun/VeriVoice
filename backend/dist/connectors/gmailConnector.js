@@ -25,9 +25,9 @@ export class GmailConnector {
     /**
      * Generates Google OAuth 2.0 Authorization URL
      */
-    getAuthUrl(state) {
-        const clientId = this.config.clientId?.trim();
-        const redirectUri = this.config.redirectUri?.trim();
+    getAuthUrl(state, customClientId, customRedirectUri) {
+        const clientId = customClientId?.trim() || this.config.clientId?.trim();
+        const redirectUri = customRedirectUri?.trim() || this.config.redirectUri?.trim();
         if (!clientId || !redirectUri) {
             throw new Error('GMAIL_CLIENT_ID and redirectUri are required to initiate Google OAuth.');
         }
@@ -163,14 +163,7 @@ export class GmailConnector {
      */
     async getLabels() {
         if (!this.isLiveConfigured()) {
-            return [
-                { id: 'INBOX', name: 'INBOX', type: 'system' },
-                { id: 'STARRED', name: 'STARRED', type: 'system' },
-                { id: 'IMPORTANT', name: 'IMPORTANT', type: 'system' },
-                { id: 'Label_SprintAlerts', name: 'Sprint Alerts', type: 'user' },
-                { id: 'Label_ClientFeedback', name: 'Client Feedback', type: 'user' },
-                { id: 'Label_ArchDecisions', name: 'Architecture Decisions', type: 'user' },
-            ];
+            return [];
         }
         const token = await this.getValidAccessToken();
         const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/labels', {
@@ -300,21 +293,7 @@ export class GmailConnector {
             };
         }
         if (!this.isLiveConfigured()) {
-            // Offline / sandbox mode: tag mock emails
-            const syncedEmails = this.store.db.emails.slice(0, 10);
-            const connector = this.store.db.connectors.find((c) => c.id === 'email');
-            if (connector) {
-                connector.status = 'Synced';
-                connector.last_sync_at = new Date().toISOString();
-                connector.indexed_count = syncedEmails.length;
-            }
-            this.store.save();
-            return {
-                syncedCount: syncedEmails.length,
-                totalAvailable: this.store.db.emails.length,
-                labelsSynced: targetLabelIds,
-                emails: syncedEmails,
-            };
+            throw new Error('Gmail is not connected. Please authenticate with Google first.');
         }
         const token = await this.getValidAccessToken();
         const allLabels = await this.getLabels();

@@ -330,8 +330,40 @@ export function createConnectorsRouter(store, sessionManager, jiraConnector, git
     router.get('/gmail/auth-url', auth, (req, res) => {
         try {
             const state = req.query.state || req.currentUser?.user_id;
-            const url = gmailConnector.getAuthUrl(state);
+            const customClientId = req.query.clientId;
+            const customRedirectUri = req.query.redirectUri;
+            if (customClientId) {
+                gmailConnector.setConfig({ clientId: customClientId });
+                store.saveSecrets({ gmail: { clientId: customClientId } });
+            }
+            const url = gmailConnector.getAuthUrl(state, customClientId, customRedirectUri);
             res.json({ ok: true, url });
+        }
+        catch (err) {
+            res.status(500).json({ ok: false, message: err.message });
+        }
+    });
+    // POST /api/connectors/gmail/configure - save Client ID and Secret before initiating OAuth
+    router.post('/gmail/configure', auth, (req, res) => {
+        try {
+            const { clientId, clientSecret, redirectUri } = req.body;
+            if (!clientId?.trim() || !clientSecret?.trim()) {
+                res.status(400).json({ ok: false, message: 'Both clientId and clientSecret are required.' });
+                return;
+            }
+            gmailConnector.setConfig({
+                clientId: clientId.trim(),
+                clientSecret: clientSecret.trim(),
+                redirectUri: redirectUri?.trim() || gmailConnector.getConfig().redirectUri,
+            });
+            store.saveSecrets({
+                gmail: {
+                    clientId: clientId.trim(),
+                    clientSecret: clientSecret.trim(),
+                    redirectUri: redirectUri?.trim() || gmailConnector.getConfig().redirectUri,
+                },
+            });
+            res.json({ ok: true, message: 'Gmail OAuth credentials saved successfully.' });
         }
         catch (err) {
             res.status(500).json({ ok: false, message: err.message });

@@ -398,9 +398,51 @@ export function createConnectorsRouter(
   // GET /api/connectors/gmail/auth-url - get Google OAuth URL
   router.get('/gmail/auth-url', auth, (req: AuthenticatedRequest, res) => {
     try {
-      const state = req.query.state as string || req.currentUser?.user_id;
-      const url = gmailConnector.getAuthUrl(state);
+      const state = (req.query.state as string) || req.currentUser?.user_id;
+      const customClientId = req.query.clientId as string | undefined;
+      const customRedirectUri = req.query.redirectUri as string | undefined;
+
+      if (customClientId) {
+        gmailConnector.setConfig({ clientId: customClientId });
+        store.saveSecrets({ gmail: { clientId: customClientId } });
+      }
+
+      const url = gmailConnector.getAuthUrl(state, customClientId, customRedirectUri);
       res.json({ ok: true, url });
+    } catch (err: any) {
+      res.status(500).json({ ok: false, message: err.message });
+    }
+  });
+
+  // POST /api/connectors/gmail/configure - save Client ID and Secret before initiating OAuth
+  router.post('/gmail/configure', auth, (req: AuthenticatedRequest, res) => {
+    try {
+      const { clientId, clientSecret, redirectUri } = req.body as {
+        clientId?: string;
+        clientSecret?: string;
+        redirectUri?: string;
+      };
+
+      if (!clientId?.trim() || !clientSecret?.trim()) {
+        res.status(400).json({ ok: false, message: 'Both clientId and clientSecret are required.' });
+        return;
+      }
+
+      gmailConnector.setConfig({
+        clientId: clientId.trim(),
+        clientSecret: clientSecret.trim(),
+        redirectUri: redirectUri?.trim() || gmailConnector.getConfig().redirectUri,
+      });
+
+      store.saveSecrets({
+        gmail: {
+          clientId: clientId.trim(),
+          clientSecret: clientSecret.trim(),
+          redirectUri: redirectUri?.trim() || gmailConnector.getConfig().redirectUri,
+        },
+      });
+
+      res.json({ ok: true, message: 'Gmail OAuth credentials saved successfully.' });
     } catch (err: any) {
       res.status(500).json({ ok: false, message: err.message });
     }

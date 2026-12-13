@@ -63,7 +63,10 @@ class _GmailConnectModalState extends ConsumerState<GmailConnectModal> {
 
   Future<void> _handleAuthorizeGoogle() async {
     final notifier = ref.read(verivoiceProvider.notifier);
-    final url = await notifier.getGmailAuthUrl();
+    final customId = _clientIdCtrl.text.trim();
+    final url = await notifier.getGmailAuthUrl(
+      clientId: customId.isNotEmpty ? customId : null,
+    );
     if (url != null && mounted) {
       showDialog(
         context: context,
@@ -116,6 +119,11 @@ class _GmailConnectModalState extends ConsumerState<GmailConnectModal> {
           ],
         ),
       );
+    } else if (mounted) {
+      setState(() {
+        _isSuccess = false;
+        _statusMessage = 'Could not get OAuth URL. Please ensure GMAIL_CLIENT_ID is configured or enter it via "Configure Client ID / Secret".';
+      });
     }
   }
 
@@ -320,32 +328,69 @@ class _GmailConnectModalState extends ConsumerState<GmailConnectModal> {
                               showDialog(
                                 context: context,
                                 builder: (ctx) => AlertDialog(
-                                  title: const Text('Custom OAuth Client Credentials'),
+                                  title: const Text('Google OAuth Client Credentials'),
                                   content: Column(
                                     mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
+                                      const Text(
+                                        'Provide your Google Cloud OAuth 2.0 Web Client credentials. These will be saved to your VeriVoice backend:',
+                                        style: TextStyle(fontSize: 12.5),
+                                      ),
+                                      const SizedBox(height: 12),
                                       TextField(
                                         controller: _clientIdCtrl,
-                                        decoration: const InputDecoration(labelText: 'GMAIL_CLIENT_ID'),
+                                        decoration: const InputDecoration(
+                                          labelText: 'GMAIL_CLIENT_ID',
+                                          hintText: 'xxxx.apps.googleusercontent.com',
+                                          isDense: true,
+                                        ),
                                       ),
                                       const SizedBox(height: 10),
                                       TextField(
                                         controller: _clientSecretCtrl,
                                         obscureText: true,
-                                        decoration: const InputDecoration(labelText: 'GMAIL_CLIENT_SECRET'),
+                                        decoration: const InputDecoration(
+                                          labelText: 'GMAIL_CLIENT_SECRET',
+                                          hintText: 'GOCSPX-xxxx',
+                                          isDense: true,
+                                        ),
                                       ),
                                     ],
                                   ),
                                   actions: [
                                     TextButton(
                                       onPressed: () => Navigator.pop(ctx),
-                                      child: const Text('Done'),
+                                      child: const Text('Cancel'),
+                                    ),
+                                    FilledButton(
+                                      onPressed: () async {
+                                        final cid = _clientIdCtrl.text.trim();
+                                        final csec = _clientSecretCtrl.text.trim();
+                                        if (cid.isNotEmpty && csec.isNotEmpty) {
+                                          final notifier = ref.read(verivoiceProvider.notifier);
+                                          final saveRes = await notifier.saveGmailConfig(
+                                            clientId: cid,
+                                            clientSecret: csec,
+                                          );
+                                          if (ctx.mounted) Navigator.pop(ctx);
+                                          if (mounted) {
+                                            setState(() {
+                                              _isSuccess = saveRes['ok'] == true;
+                                              _statusMessage = saveRes['message'] ?? 'Credentials saved.';
+                                            });
+                                          }
+                                        } else {
+                                          if (ctx.mounted) Navigator.pop(ctx);
+                                        }
+                                      },
+                                      child: const Text('Save Credentials'),
                                     ),
                                   ],
                                 ),
                               );
                             },
-                            child: const Text('Custom Client ID / Secret'),
+                            child: const Text('Configure Client ID / Secret'),
                           ),
                         ],
                       ),

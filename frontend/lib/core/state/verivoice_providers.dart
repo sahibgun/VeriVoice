@@ -1050,13 +1050,42 @@ class VeriVoiceController extends Notifier<VeriVoiceState> {
 
   // ==================== GMAIL CONNECTOR ACTIONS ====================
 
-  Future<String?> getGmailAuthUrl() async {
+  Future<String?> getGmailAuthUrl({String? clientId, String? redirectUri}) async {
     try {
-      final res = await _api.get('/api/connectors/gmail/auth-url');
+      final queryParams = <String, String>{};
+      if (clientId != null && clientId.trim().isNotEmpty) {
+        queryParams['clientId'] = clientId.trim();
+      }
+      if (redirectUri != null && redirectUri.trim().isNotEmpty) {
+        queryParams['redirectUri'] = redirectUri.trim();
+      }
+      final queryString = queryParams.isNotEmpty
+          ? '?${queryParams.entries.map((e) => '${Uri.encodeComponent(e.key)}=${Uri.encodeComponent(e.value)}').join('&')}'
+          : '';
+      final res = await _api.get('/api/connectors/gmail/auth-url$queryString');
       return res['url'] as String?;
     } catch (e) {
       state = state.copyWith(errorBanner: e.toString());
       return null;
+    }
+  }
+
+  Future<Map<String, dynamic>> saveGmailConfig({
+    required String clientId,
+    required String clientSecret,
+    String? redirectUri,
+  }) async {
+    try {
+      final res = await _api.post('/api/connectors/gmail/configure', {
+        'clientId': clientId.trim(),
+        'clientSecret': clientSecret.trim(),
+        if (redirectUri != null && redirectUri.trim().isNotEmpty) 'redirectUri': redirectUri.trim(),
+      });
+      return {'ok': true, 'message': res['message'] ?? 'Saved successfully'};
+    } on ApiException catch (e) {
+      return {'ok': false, 'message': e.message};
+    } catch (e) {
+      return {'ok': false, 'message': e.toString()};
     }
   }
 
