@@ -910,6 +910,7 @@ export class GitHubConnector implements IGitHubConnector {
           status: 'added',
           additions: f.size,
           deletions: 0,
+          patch: undefined,
         })),
         stats: { total: 120, additions: 120, deletions: 0 },
       });

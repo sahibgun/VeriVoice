@@ -295,7 +295,7 @@ export class GeminiLiveToolsService {
     if (sender && sender.trim()) {
       const snd = sender.trim().toLowerCase();
       filtered = filtered.filter(
-        (e) => e.sender.toLowerCase().includes(snd) || (e.sender_name && e.sender_name.toLowerCase().includes(snd)),
+        (e) => e.sender.toLowerCase().includes(snd),
       );
     }
 

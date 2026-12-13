@@ -101,7 +101,8 @@ export class GeminiLiveService {
       }
       this.activeLiveSockets.get(user.user_id)!.add(clientWs);
 
-      this.analytics.track('assisted_live_session_started', user.user_id, {
+      this.analytics.track('voice_session_started', user.user_id, {
+        mode: 'assisted_live',
         platform: url.searchParams.get('platform') || 'web',
         voice: requestedVoice,
         model: config.geminiLiveModel,
@@ -369,7 +370,8 @@ export class GeminiLiveService {
 
           // 4. Client Interrupt / Barge-in
           if (msg.type === 'interrupt') {
-            this.analytics.track('assisted_live_barge_in', user.user_id, {
+            this.analytics.track('voice_barge_in_triggered', user.user_id, {
+              mode: 'assisted_live',
               platform: 'web',
             });
             clientWs.send(
